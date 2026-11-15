@@ -109,28 +109,6 @@ export const verifyToken = async (): Promise<boolean> => {
     }
 };
 
-export const requestPasswordReset = async (email: string): Promise<boolean> => {
-    try {
-        // backend base (strip trailing /api if present)
-        const backendBase = API_URL.replace(/\/api\/?$/, '');
-        const url = `${backendBase}/accounts/password_reset/`;
-        const form = new URLSearchParams();
-        form.append('email', email);
-
-        const res = await fetch(url, {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/x-www-form-urlencoded',
-            },
-            body: form.toString(),
-            credentials: 'include',
-        });
-        return res.ok;
-    } catch {
-        // Not logged: this path handles an unauthenticated email address.
-        return false;
-    }
-};
 
 /**
  * Builds the standard header set for an authenticated request.
@@ -1276,13 +1254,8 @@ export const fetchBiomarkerReports = async (clientId: string | number): Promise<
     return response.json();
 }
 
-export interface SecurityQuestionResponse {
-    security_question: string;
-    security_question_display: string;
-}
-
-export const fetchSecurityQuestion = async (email: string): Promise<SecurityQuestionResponse> => {
-    const response = await fetch(`${API_URL}/password-recovery/question`, {
+export const sendTemporaryPassword = async (email: string): Promise<{ message?: string }> => {
+    const response = await fetch(`${API_URL}/password-recovery/send-temp-password`, {
         method: 'POST',
         headers: {
             'Content-Type': 'application/json',
@@ -1292,17 +1265,18 @@ export const fetchSecurityQuestion = async (email: string): Promise<SecurityQues
         credentials: 'include',
     });
     if (!response.ok) {
-        throw new Error('Failed to retrieve security question');
+        const errorData = await response.json().catch(() => ({}));
+        throw errorData;
     }
     return response.json();
 };
 
-export const verifySecurityAnswer = async (
+export const resetPasswordWithTempPassword = async (
     email: string,
-    securityQuestion: string,
-    securityAnswer: string
-): Promise<{ token: string }> => {
-    const response = await fetch(`${API_URL}/password-recovery/verify-answer`, {
+    temporaryPassword: string,
+    newPassword: string
+): Promise<{ message?: string; password?: string[] }> => {
+    const response = await fetch(`${API_URL}/password-recovery/reset-with-temp-password`, {
         method: 'POST',
         headers: {
             'Content-Type': 'application/json',
@@ -1310,30 +1284,7 @@ export const verifySecurityAnswer = async (
         },
         body: JSON.stringify({
             email,
-            security_question: securityQuestion,
-            security_answer: securityAnswer,
-        }),
-        credentials: 'include',
-    });
-    if (!response.ok) {
-        const errorData = await response.json().catch(() => ({}));
-        throw errorData;
-    }
-    return response.json();
-};
-
-export const resetPasswordWithToken = async (
-    token: string,
-    newPassword: string
-): Promise<{ message?: string; password?: string[] }> => {
-    const response = await fetch(`${API_URL}/password-recovery/reset-with-token`, {
-        method: 'POST',
-        headers: {
-            'Content-Type': 'application/json',
-            'X-CSRFToken': getCookie('csrftoken') || '',
-        },
-        body: JSON.stringify({
-            token,
+            temporary_password: temporaryPassword,
             new_password: newPassword,
         }),
         credentials: 'include',

@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { CheckCircle2 } from 'lucide-react';
 import './RegisterScreen.css';
 import './ForgotPasswordScreen.css';
-import { fetchSecurityQuestion, verifySecurityAnswer, resetPasswordWithToken } from '../api/user';
+import { sendTemporaryPassword, resetPasswordWithTempPassword } from '../api/user';
 
 /** Narrows an unknown rejection to the loose error shape the API layer throws. */
 const errMessage = (err: unknown, fallback: string): string => {
@@ -12,15 +12,12 @@ const errMessage = (err: unknown, fallback: string): string => {
   return e?.message || fallback;
 };
 
-const STEP_COUNT = 3;
+const STEP_COUNT = 2;
 
 const ForgotPasswordScreen: React.FC = () => {
   const [email, setEmail] = useState('');
-  const [step, setStep] = useState<1 | 2 | 3 | 4>(1); // 1: Email, 2: Security Q&A, 3: New Password, 4: Success
-  const [securityQuestionCode, setSecurityQuestionCode] = useState('');
-  const [securityQuestionDisplay, setSecurityQuestionDisplay] = useState('');
-  const [securityAnswer, setSecurityAnswer] = useState('');
-  const [resetToken, setResetToken] = useState('');
+  const [step, setStep] = useState<1 | 2 | 3>(1); // 1: Email, 2: Temp password + New password, 3: Success
+  const [temporaryPassword, setTemporaryPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [loading, setLoading] = useState(false);
@@ -28,43 +25,22 @@ const ForgotPasswordScreen: React.FC = () => {
 
   const navigate = useNavigate();
 
-  const handleVerifyEmail = async () => {
+  const handleSendTempPassword = async () => {
     if (!email.trim()) return setError('Please enter your email');
     setLoading(true);
     setError('');
     try {
-      const res = await fetchSecurityQuestion(email.trim());
-      setSecurityQuestionCode(res.security_question);
-      setSecurityQuestionDisplay(res.security_question_display);
+      await sendTemporaryPassword(email.trim());
       setStep(2);
     } catch (err: unknown) {
-      setError(errMessage(err, 'Failed to retrieve security question. Please try again.'));
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const handleVerifyAnswer = async () => {
-    if (!securityAnswer.trim()) return setError('Please enter your security answer');
-    setLoading(true);
-    setError('');
-    try {
-      const res = await verifySecurityAnswer(
-        email.trim(),
-        securityQuestionCode,
-        securityAnswer.trim()
-      );
-      setResetToken(res.token);
-      setStep(3);
-    } catch (err: unknown) {
-      setError(errMessage(err, 'Incorrect answer. Please try again.'));
+      setError(errMessage(err, 'Failed to send temporary password. Please try again.'));
     } finally {
       setLoading(false);
     }
   };
 
   const handleResetPassword = async () => {
-    if (!newPassword || !confirmPassword) {
+    if (!temporaryPassword.trim() || !newPassword || !confirmPassword) {
       return setError('Please fill out all fields.');
     }
     if (newPassword.length < 8) {
@@ -77,10 +53,10 @@ const ForgotPasswordScreen: React.FC = () => {
     setLoading(true);
     setError('');
     try {
-      await resetPasswordWithToken(resetToken, newPassword);
-      setStep(4);
+      await resetPasswordWithTempPassword(email.trim(), temporaryPassword.trim(), newPassword);
+      setStep(3);
     } catch (err: unknown) {
-      setError(errMessage(err, 'Failed to reset password. The link may have expired.'));
+      setError(errMessage(err, 'Invalid or expired temporary password. Please try again.'));
     } finally {
       setLoading(false);
     }
@@ -97,16 +73,16 @@ const ForgotPasswordScreen: React.FC = () => {
       <div className="auth__inner fade-in">
         <header className="auth__head">
           <h1 className="auth__title">
-            {step === 4 ? 'Password updated' : 'Reset your password'}
+            {step === 3 ? 'Password updated' : 'Reset your password'}
           </h1>
-          {step < 4 && (
+          {step < 3 && (
             <p className="auth__subtitle" aria-live="polite">
               Step {step} of {STEP_COUNT}
             </p>
           )}
         </header>
 
-        {step < 4 && (
+        {step < 3 && (
           <div className="progress forgot__progress">
             <div className="progress__fill" style={{ width: `${(step / STEP_COUNT) * 100}%` }} />
           </div>
@@ -115,10 +91,10 @@ const ForgotPasswordScreen: React.FC = () => {
         {step === 1 && (
           <form
             className="auth__form"
-            onSubmit={(e) => { e.preventDefault(); handleVerifyEmail(); }}
+            onSubmit={(e) => { e.preventDefault(); handleSendTempPassword(); }}
           >
             <p className="auth__subtitle">
-              Enter your email address to retrieve your security question.
+              Enter your email address and we&apos;ll send you a temporary password.
             </p>
             {errorBanner}
             <div className="field">
@@ -135,7 +111,7 @@ const ForgotPasswordScreen: React.FC = () => {
               />
             </div>
             <button type="submit" className="btn btn--primary btn--block" disabled={loading} aria-busy={loading}>
-              {loading ? 'Verifying…' : 'Continue'}
+              {loading ? 'Sending…' : 'Send temporary password'}
             </button>
             <button type="button" className="btn btn--ghost btn--block" onClick={() => navigate('/login')}>
               Back to sign in
@@ -146,41 +122,28 @@ const ForgotPasswordScreen: React.FC = () => {
         {step === 2 && (
           <form
             className="auth__form"
-            onSubmit={(e) => { e.preventDefault(); handleVerifyAnswer(); }}
+            onSubmit={(e) => { e.preventDefault(); handleResetPassword(); }}
           >
-            <div className="forgot__question">
-              <span className="forgot__question-label">Security question</span>
-              <p className="forgot__question-text">{securityQuestionDisplay}</p>
+            <div className="forgot__notice">
+              <span className="forgot__notice-label">Check your email</span>
+              <p className="forgot__notice-text">
+                If an account exists for <strong>{email.trim()}</strong>, we sent a temporary password (valid for 30 minutes). Sign in with it directly, or set a new password below.
+              </p>
             </div>
             {errorBanner}
             <div className="field">
-              <label className="field__label" htmlFor="forgot-answer">Your answer</label>
+              <label className="field__label" htmlFor="forgot-temp-password">Temporary password</label>
               <input
-                id="forgot-answer"
+                id="forgot-temp-password"
                 className="input"
-                value={securityAnswer}
-                onChange={(e) => setSecurityAnswer(e.target.value)}
+                placeholder="From your email"
+                value={temporaryPassword}
+                onChange={(e) => setTemporaryPassword(e.target.value)}
                 type="text"
-                autoComplete="off"
+                autoComplete="one-time-code"
                 required
               />
             </div>
-            <button type="submit" className="btn btn--primary btn--block" disabled={loading} aria-busy={loading}>
-              {loading ? 'Verifying…' : 'Verify answer'}
-            </button>
-            <button type="button" className="btn btn--ghost btn--block" onClick={() => { setError(''); setStep(1); }}>
-              Back
-            </button>
-          </form>
-        )}
-
-        {step === 3 && (
-          <form
-            className="auth__form"
-            onSubmit={(e) => { e.preventDefault(); handleResetPassword(); }}
-          >
-            <p className="auth__subtitle">Your answer is verified. Choose a new password.</p>
-            {errorBanner}
             <div className="field">
               <label className="field__label" htmlFor="forgot-new-password">New password</label>
               <input
@@ -212,13 +175,16 @@ const ForgotPasswordScreen: React.FC = () => {
             <button type="submit" className="btn btn--primary btn--block" disabled={loading} aria-busy={loading}>
               {loading ? 'Resetting…' : 'Reset password'}
             </button>
-            <button type="button" className="btn btn--ghost btn--block" onClick={() => { setError(''); setStep(2); }}>
-              Back
+            <button type="button" className="btn btn--ghost btn--block" onClick={() => navigate('/login')}>
+              Sign in with temporary password
+            </button>
+            <button type="button" className="btn btn--ghost btn--block" onClick={() => { setError(''); setStep(1); }}>
+              Resend or use another email
             </button>
           </form>
         )}
 
-        {step === 4 && (
+        {step === 3 && (
           <div className="auth__form forgot__success">
             <span className="forgot__success-icon" aria-hidden="true">
               <CheckCircle2 size={28} />
