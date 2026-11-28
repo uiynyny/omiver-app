@@ -27,6 +27,7 @@ const ScanKitScreen = lazy(() => import('./components/ScanKitScreen'));
 const CollectionStepsScreen = lazy(() => import('./components/CollectionStepsScreen'));
 const PaymentScreen = lazy(() => import('./components/PaymentScreen'));
 const OrderScreen = lazy(() => import('./components/OrderScreen'));
+const ScheduleScreen = lazy(() => import('./components/ScheduleScreen'));
 const RecommendationsScreen = lazy(() => import('./components/RecommendationsScreen'));
 const ProfileScreen = lazy(() => import('./components/ProfileScreen'));
 const ProfileSettingsScreen = lazy(() => import('./components/ProfileSettingsScreen'));
@@ -79,6 +80,7 @@ function App() {
             <Route path="/collection/steps" element={<RequireAuth><CollectionStepsScreen /></RequireAuth>} />
             <Route path="/payment" element={<RequireAuth><PaymentScreen /></RequireAuth>} />
             <Route path="/orders" element={<RequireAuth><OrderScreen /></RequireAuth>} />
+            <Route path="/schedule" element={<RequireAuth><ScheduleScreen /></RequireAuth>} />
             <Route path="/recommendations" element={<RequireAuth><RecommendationsScreen /></RequireAuth>} />
             <Route path="/profile" element={<RequireAuth><ProfileScreen /></RequireAuth>} />
             <Route path="/profile/settings" element={<RequireAuth><ProfileSettingsScreen /></RequireAuth>} />

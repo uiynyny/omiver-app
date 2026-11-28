@@ -1,16 +1,17 @@
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ChartPie, Album, CircleUserRound, Lightbulb } from 'lucide-react';
+import { ChartPie, Album, CalendarDays, FileText, CircleUserRound } from 'lucide-react';
 import './BottomNav.css';
 
-export type NavKey = 'home' | 'kits' | 'orders' | 'recommendations' | 'profile';
+export type NavKey = 'home' | 'kits' | 'orders' | 'schedule' | 'recommendations' | 'profile';
 
 type Props = { active?: NavKey };
 
 const items: { key: NavKey; label: string; path: string; Icon: typeof ChartPie }[] = [
   { key: 'home', label: 'Dashboard', path: '/home', Icon: ChartPie },
   { key: 'kits', label: 'Kits', path: '/kits', Icon: Album },
-  { key: 'recommendations', label: 'Plan', path: '/recommendations', Icon: Lightbulb },
+  { key: 'schedule', label: 'Schedule', path: '/schedule', Icon: CalendarDays },
+  { key: 'recommendations', label: 'Reports', path: '/recommendations', Icon: FileText },
   { key: 'profile', label: 'Profile', path: '/profile', Icon: CircleUserRound },
 ];
 

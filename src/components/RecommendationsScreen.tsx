@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Lightbulb, Download, FileText, CheckCircle2, ChevronDown, ChevronUp, AlertCircle, Dumbbell, Utensils, FlaskConical } from 'lucide-react';
+import { Lightbulb, Download, FileText, CheckCircle2, ChevronDown, ChevronUp, ChevronRight, CalendarDays, AlertCircle, Dumbbell, Utensils, FlaskConical } from 'lucide-react';
 import { useAppContext } from '../context/AppContext';
 import { 
   fetchDashboard, 
@@ -97,22 +97,13 @@ const RecommendationsScreen: React.FC = () => {
     }
   };
 
-  const getMealIcon = (meal: string) => {
-    switch (meal.toLowerCase()) {
-      case 'breakfast': return '🍳';
-      case 'lunch': return '🥗';
-      case 'dinner': return '🐟';
-      default: return '🍽️';
-    }
-  };
-
   const hasContent = recommendations.length > 0 || reports.length > 0;
 
   return (
     <div className="screen screen--nav">
       <header className="app-header">
         <span />
-        <span className="app-header__title">Recommendations</span>
+        <span className="app-header__title">Reports</span>
         <span />
       </header>
 
@@ -120,12 +111,27 @@ const RecommendationsScreen: React.FC = () => {
         <section className="fade-in stack-sm">
           <div className="row">
             <span className="icon-btn icon-btn--plain" style={{ background: 'var(--accent-soft)', color: 'var(--accent)', pointerEvents: 'none' }}>
-              <Lightbulb size={20} />
+              <FileText size={20} />
             </span>
-            <h1 className="section-title" style={{ marginBottom: 0 }}>Personalized Protocol</h1>
+            <h1 className="section-title" style={{ marginBottom: 0 }}>Clinical Reports &amp; Protocol</h1>
           </div>
-          <p className="text-secondary text-body">Powered by Omiver AI & Reviewed by Healthcare Professionals</p>
+          <p className="text-secondary text-body">Powered by Omiver AI &amp; Reviewed by Healthcare Professionals</p>
         </section>
+
+        <button
+          type="button"
+          className="card card--tappable row"
+          onClick={() => navigate('/schedule')}
+        >
+          <span className="icon-btn icon-btn--plain" style={{ background: 'var(--accent-soft)', color: 'var(--accent-strong)' }}>
+            <CalendarDays size={20} />
+          </span>
+          <span className="list__body">
+            <span className="list__title">Weekly Diet &amp; Fitness Schedule</span>
+            <span className="list__meta">Open daily meals, linked recipes, and workouts</span>
+          </span>
+          <ChevronRight size={18} className="list__chevron" aria-hidden="true" />
+        </button>
 
         {downloadError && (
           <div className="error-banner" role="alert">
@@ -232,22 +238,21 @@ const RecommendationsScreen: React.FC = () => {
                       </div>
 
                       {dietary.sample_meal_plan && dietary.sample_meal_plan.length > 0 && (
-                        <div className="stack-sm" style={{ marginTop: 'var(--sp-2)' }}>
-                          <h4 className="text-label text-tertiary">Sample Daily Meals</h4>
-                          <div className="stack-sm">
-                            {dietary.sample_meal_plan.map((mealItem, idx) => (
-                              <div key={idx} className="card card--inset row" style={{ alignItems: 'flex-start' }}>
-                                <span className="icon-btn icon-btn--plain" style={{ background: 'var(--surface-3)', fontSize: '1.2rem' }}>
-                                  {getMealIcon(mealItem.meal)}
-                                </span>
-                                <div className="stack" style={{ gap: '2px' }}>
-                                  <span className="text-body" style={{ fontWeight: 600 }}>{mealItem.meal}</span>
-                                  <span className="text-body text-secondary">{mealItem.suggestion}</span>
-                                </div>
-                              </div>
-                            ))}
-                          </div>
-                        </div>
+                        <button
+                          type="button"
+                          className="card card--inset card--tappable row"
+                          style={{ marginTop: 'var(--sp-2)' }}
+                          onClick={() => navigate('/schedule')}
+                        >
+                          <span className="icon-btn icon-btn--plain" style={{ background: 'var(--accent-soft)', color: 'var(--accent-strong)' }}>
+                            <CalendarDays size={18} />
+                          </span>
+                          <span className="list__body">
+                            <span className="list__title">View Full Weekly Meal Plan</span>
+                            <span className="list__meta">Daily recipes, macros, and swaps live in Schedule</span>
+                          </span>
+                          <ChevronRight size={18} className="list__chevron" aria-hidden="true" />
+                        </button>
                       )}
                     </div>
                   )}

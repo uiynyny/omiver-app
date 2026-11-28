@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ArrowLeft, ChevronRight, Lock, FlaskConical, Sparkles, AlertCircle } from 'lucide-react';
+import { ArrowLeft, ChevronRight, Lock, FlaskConical, Sparkles, AlertCircle, CalendarDays } from 'lucide-react';
 
 import { useAppContext } from '../context/AppContext';
 import BottomNav from './BottomNav';
@@ -550,14 +550,25 @@ const HomeScreen = () => {
               </section>
             )}
 
+            <button type="button" className="card card--tappable home__plan-cta" onClick={() => navigate('/schedule')}>
+              <span className="home__plan-icon" aria-hidden="true">
+                <CalendarDays size={18} />
+              </span>
+              <span className="list__body">
+                <span className="list__title">Weekly Schedule</span>
+                <span className="list__meta">Daily meal plans, linked recipes &amp; workouts</span>
+              </span>
+              <ChevronRight size={18} className="list__chevron" aria-hidden="true" />
+            </button>
+
             {hasReports && (
               <button type="button" className="card card--tappable home__plan-cta" onClick={() => navigate('/recommendations')}>
                 <span className="home__plan-icon" aria-hidden="true">
                   <Sparkles size={18} />
                 </span>
                 <span className="list__body">
-                  <span className="list__title">Your plan is ready</span>
-                  <span className="list__meta">Precision diet and exercise protocols</span>
+                  <span className="list__title">Your reports are ready</span>
+                  <span className="list__meta">Clinical protocols &amp; biomarker delta reports</span>
                 </span>
                 <ChevronRight size={18} className="list__chevron" aria-hidden="true" />
               </button>
