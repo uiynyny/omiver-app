@@ -130,21 +130,25 @@ const ScheduleScreen: React.FC = () => {
 
   const handleToggleMealComplete = async (day: string, meal: ScheduleMeal) => {
     if (!clientId || !schedule) return;
-    const nextCompleted = !meal.completed;
-    const previous = schedule;
+    const prevCompleted = meal.completed;
+    const nextCompleted = !prevCompleted;
 
-    // Optimistic update
-    setSchedule({
-      ...schedule,
-      days: schedule.days.map((d) =>
-        d.day === day
-          ? {
-              ...d,
-              meals: d.meals.map((m) => (m.id === meal.id ? { ...m, completed: nextCompleted } : m)),
-            }
-          : d,
-      ),
-    });
+    // Optimistic update targeting only this meal slot so concurrent taps never clobber each other
+    setSchedule((curr) =>
+      curr
+        ? {
+            ...curr,
+            days: curr.days.map((d) =>
+              d.day === day
+                ? {
+                    ...d,
+                    meals: d.meals.map((m) => (m.id === meal.id ? { ...m, completed: nextCompleted } : m)),
+                  }
+                : d,
+            ),
+          }
+        : curr,
+    );
     setActionError('');
 
     try {
@@ -157,26 +161,65 @@ const ScheduleScreen: React.FC = () => {
         meal_id: meal.id,
         completed: nextCompleted,
       });
-      setSchedule(updated);
+      const serverMeal = updated.days
+        .find((d) => d.day === day)
+        ?.meals.find((m) => m.id === meal.id);
+      if (serverMeal) {
+        setSchedule((curr) =>
+          curr
+            ? {
+                ...curr,
+                days: curr.days.map((d) =>
+                  d.day === day
+                    ? {
+                        ...d,
+                        meals: d.meals.map((m) =>
+                          m.id === meal.id ? { ...m, completed: serverMeal.completed } : m,
+                        ),
+                      }
+                    : d,
+                ),
+              }
+            : curr,
+        );
+      }
     } catch (err) {
-      setSchedule(previous);
+      setSchedule((curr) =>
+        curr
+          ? {
+              ...curr,
+              days: curr.days.map((d) =>
+                d.day === day
+                  ? {
+                      ...d,
+                      meals: d.meals.map((m) => (m.id === meal.id ? { ...m, completed: prevCompleted } : m)),
+                    }
+                  : d,
+              ),
+            }
+          : curr,
+      );
       setActionError(err instanceof Error ? err.message : 'Could not save meal check-off.');
     }
   };
 
   const handleToggleWorkoutComplete = async (dayObj: ScheduleDay) => {
     if (!clientId || !schedule || !dayObj.workout) return;
-    const nextCompleted = !dayObj.workout.completed;
-    const previous = schedule;
+    const prevCompleted = dayObj.workout.completed;
+    const nextCompleted = !prevCompleted;
 
-    setSchedule({
-      ...schedule,
-      days: schedule.days.map((d) =>
-        d.day === dayObj.day && d.workout
-          ? { ...d, workout: { ...d.workout, completed: nextCompleted } }
-          : d,
-      ),
-    });
+    setSchedule((curr) =>
+      curr
+        ? {
+            ...curr,
+            days: curr.days.map((d) =>
+              d.day === dayObj.day && d.workout
+                ? { ...d, workout: { ...d.workout, completed: nextCompleted } }
+                : d,
+            ),
+          }
+        : curr,
+    );
     setActionError('');
 
     try {
@@ -189,9 +232,34 @@ const ScheduleScreen: React.FC = () => {
         workout: true,
         completed: nextCompleted,
       });
-      setSchedule(updated);
+      const serverWorkout = updated.days.find((d) => d.day === dayObj.day)?.workout;
+      if (serverWorkout) {
+        setSchedule((curr) =>
+          curr
+            ? {
+                ...curr,
+                days: curr.days.map((d) =>
+                  d.day === dayObj.day && d.workout
+                    ? { ...d, workout: { ...d.workout, completed: serverWorkout.completed } }
+                    : d,
+                ),
+              }
+            : curr,
+        );
+      }
     } catch (err) {
-      setSchedule(previous);
+      setSchedule((curr) =>
+        curr
+          ? {
+              ...curr,
+              days: curr.days.map((d) =>
+                d.day === dayObj.day && d.workout
+                  ? { ...d, workout: { ...d.workout, completed: prevCompleted } }
+                  : d,
+              ),
+            }
+          : curr,
+      );
       setActionError(err instanceof Error ? err.message : 'Could not save workout check-off.');
     }
   };
@@ -497,7 +565,8 @@ const ScheduleScreen: React.FC = () => {
 
                   <div className="stack-sm">
                     {activeDayObj.meals.map((meal) => {
-                      const imgUrl = !brokenImages[meal.id] && meal.recipe?.image_url ? meal.recipe.image_url : '';
+                      const imgKey = `${meal.id}:${meal.recipe?.image_url || ''}`;
+                      const imgUrl = !brokenImages[imgKey] && meal.recipe?.image_url ? meal.recipe.image_url : '';
                       const hasExternalRecipe = !!(meal.recipe?.source_url || meal.recipe?.youtube_url);
                       return (
                         <article
@@ -516,7 +585,7 @@ const ScheduleScreen: React.FC = () => {
                                   alt={meal.title}
                                   loading="lazy"
                                   onError={() =>
-                                    setBrokenImages((prev) => ({ ...prev, [meal.id]: true }))
+                                    setBrokenImages((prev) => ({ ...prev, [imgKey]: true }))
                                   }
                                 />
                               ) : (
@@ -799,8 +868,10 @@ const ScheduleScreen: React.FC = () => {
           meal={activeRecipe.meal}
           onClose={() => setActiveRecipe(null)}
           onRequestSwap={() => {
+            const target = activeRecipe;
+            setActiveRecipe(null);
             setSwapError('');
-            setSwapTarget(activeRecipe);
+            setSwapTarget(target);
           }}
         />
       )}

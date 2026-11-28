@@ -77,14 +77,18 @@ const formatScaledNumber = (value: number): string => {
 
   const niceFractions: [number, string][] = [
     [0, ''],
+    [0.125, '1/8'],
     [0.25, '1/4'],
     [1 / 3, '1/3'],
+    [0.375, '3/8'],
     [0.5, '1/2'],
+    [0.625, '5/8'],
     [2 / 3, '2/3'],
     [0.75, '3/4'],
+    [0.875, '7/8'],
   ];
   for (const [target, label] of niceFractions) {
-    if (Math.abs(frac - target) < 0.03) {
+    if (Math.abs(frac - target) < 0.025) {
       if (!label) return String(whole);
       return whole > 0 ? `${whole} ${label}` : label;
     }
@@ -108,7 +112,7 @@ export const scaleIngredientAmount = (
   const factor = targetServings / baseServings;
   if (!Number.isFinite(factor) || factor <= 0) return amount;
 
-  let normalized = amount.trim();
+  let normalized = amount.trim().replace(/(\d)([¼½¾⅓⅔⅛])/g, '$1 $2');
   for (const [sym, ascii] of Object.entries(UNICODE_FRACTIONS)) {
     if (normalized.includes(sym)) {
       normalized = normalized.replace(sym, ascii);
@@ -137,6 +141,12 @@ export const scaleIngredientAmount = (
   }
 
   return amount;
+};
+
+/** True only for explicit http:// or https:// external links (guards against relative or javascript: hrefs). */
+export const isSafeHttpUrl = (url?: string | null): boolean => {
+  if (!url) return false;
+  return /^https?:\/\/.+/i.test(url.trim());
 };
 
 /** Safe Google recipe search fallback when no direct TheMealDB source_url exists. */

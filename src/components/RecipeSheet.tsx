@@ -11,7 +11,7 @@ import {
   Check,
 } from 'lucide-react';
 import type { ScheduleMeal } from '../api/user';
-import { buildFallbackRecipeUrl, scaleIngredientAmount } from '../utils/schedule';
+import { buildFallbackRecipeUrl, isSafeHttpUrl, scaleIngredientAmount } from '../utils/schedule';
 
 type Props = {
   day: string;
@@ -40,9 +40,12 @@ const RecipeSheet: React.FC<Props> = ({ day, meal, onClose, onRequestSwap }) => 
   const scaledCarbs = Math.round((meal.macros?.carb_g || 0) * ratio);
   const scaledFat = Math.round((meal.macros?.fat_g || 0) * ratio);
 
-  const imageUrl = !imgFailed && meal.recipe?.image_url ? meal.recipe.image_url : '';
-  const sourceUrl = meal.recipe?.source_url?.trim() || '';
-  const youtubeUrl = meal.recipe?.youtube_url?.trim() || '';
+  const rawImageUrl = meal.recipe?.image_url?.trim() || '';
+  const imageUrl = !imgFailed && isSafeHttpUrl(rawImageUrl) ? rawImageUrl : '';
+  const rawSourceUrl = meal.recipe?.source_url?.trim() || '';
+  const sourceUrl = isSafeHttpUrl(rawSourceUrl) ? rawSourceUrl : '';
+  const rawYoutubeUrl = meal.recipe?.youtube_url?.trim() || '';
+  const youtubeUrl = isSafeHttpUrl(rawYoutubeUrl) ? rawYoutubeUrl : '';
   const fallbackSearchUrl = buildFallbackRecipeUrl(meal.title || meal.suggestion);
 
   const toggleIngredient = (idx: number) => {

@@ -40,3 +40,14 @@ assert.deepEqual(sumDayNutrition(meals, false), { calories: 1150, protein_g: 80,
 assert.deepEqual(sumDayNutrition(meals, true), { calories: 500, protein_g: 35, carb_g: 45, fat_g: 18 });
 
 console.log('ALL SCHEDULE UTIL TESTS PASSED');
+
+// Review fix tests: attached unicode fractions, 1/8 fractions, and safe external URL guard
+import { isSafeHttpUrl } from './schedule.ts';
+assert.equal(scaleIngredientAmount('1½ cups', 1, 2), '3 cups');
+assert.equal(scaleIngredientAmount('1/4 tsp', 2, 1), '1/8 tsp');
+assert.equal(isSafeHttpUrl('https://example.com/recipe'), true);
+assert.equal(isSafeHttpUrl('http://example.com/recipe'), true);
+assert.equal(isSafeHttpUrl('javascript:alert(1)'), false);
+assert.equal(isSafeHttpUrl('example.com/no-scheme'), false);
+assert.equal(isSafeHttpUrl(''), false);
+console.log('ALL REVIEW FIX UTIL TESTS PASSED');
