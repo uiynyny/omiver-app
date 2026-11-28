@@ -3,6 +3,7 @@ import { useNavigate, useLocation } from 'react-router-dom';
 import { ArrowLeft, User, CreditCard, Heart, Target, LogOut, ChevronRight, Apple, CheckCircle, AlertCircle, Lock } from 'lucide-react';
 import { useAppContext } from '../context/AppContext';
 import { updateClient, getCustomProfileKey, setCustomProfileKey, changePassword } from '../api/user';
+import { formatChangePasswordError } from '../utils/password';
 import { useLogout } from '../hooks/useLogout';
 import BottomNav from './BottomNav';
 import './ProfileSettingsScreen.css';
@@ -236,11 +237,7 @@ const ProfileSettingsScreen: React.FC = () => {
         navigate('/profile/settings');
       }, 1500);
     } catch (err: unknown) {
-      const e = err as { message?: string; password?: string[] } | null;
-      const msg = e?.password?.length
-        ? e.password.join(' ')
-        : e?.message || 'Failed to change password. Please try again.';
-      showBanner(msg, true);
+      showBanner(formatChangePasswordError(err), true);
     } finally {
       setSaving(false);
     }
