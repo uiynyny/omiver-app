@@ -1,8 +1,8 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
-import { ArrowLeft, User, CreditCard, Heart, Target, LogOut, ChevronRight, Apple, CheckCircle, AlertCircle } from 'lucide-react';
+import { ArrowLeft, User, CreditCard, Heart, Target, LogOut, ChevronRight, Apple, CheckCircle, AlertCircle, Lock } from 'lucide-react';
 import { useAppContext } from '../context/AppContext';
-import { updateClient, getCustomProfileKey, setCustomProfileKey } from '../api/user';
+import { updateClient, getCustomProfileKey, setCustomProfileKey, changePassword } from '../api/user';
 import { useLogout } from '../hooks/useLogout';
 import BottomNav from './BottomNav';
 import './ProfileSettingsScreen.css';
@@ -16,8 +16,13 @@ const ProfileSettingsScreen: React.FC = () => {
   const reg = state.registration;
   const clientId = state.auth.clientId || reg.user_id;
 
-  const [settingsTab, setSettingsTab] = useState<'menu' | 'profile' | 'payment' | 'health' | 'dietary' | 'goals'>('menu');
+  const [settingsTab, setSettingsTab] = useState<'menu' | 'profile' | 'payment' | 'health' | 'dietary' | 'goals' | 'password'>('menu');
   const [saving, setSaving] = useState(false);
+
+  // Password change state (ephemeral, never persisted)
+  const [currentPassword, setCurrentPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
   
   // Inline banners
   const [successMsg, setSuccessMsg] = useState('');
@@ -33,10 +38,15 @@ const ProfileSettingsScreen: React.FC = () => {
   useEffect(() => {
     const params = new URLSearchParams(location.search);
     const tab = params.get('tab');
-    if (['profile', 'payment', 'health', 'dietary', 'goals'].includes(tab as string)) {
-      setSettingsTab(tab as any);
+    if (['profile', 'payment', 'health', 'dietary', 'goals', 'password'].includes(tab as string)) {
+      setSettingsTab(tab as typeof settingsTab);
     } else {
       setSettingsTab('menu');
+    }
+    if (tab !== 'password') {
+      setCurrentPassword('');
+      setNewPassword('');
+      setConfirmPassword('');
     }
   }, [location.search]);
 
@@ -193,6 +203,49 @@ const ProfileSettingsScreen: React.FC = () => {
     }
   };
 
+  const handleChangePassword = async () => {
+    if (!currentPassword || !newPassword || !confirmPassword) {
+      showBanner('Please fill out all password fields.', true);
+      return;
+    }
+    if (newPassword.length < 8) {
+      showBanner('New password must be at least 8 characters.', true);
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      showBanner('New passwords do not match.', true);
+      return;
+    }
+    if (newPassword === currentPassword) {
+      showBanner('New password must be different from your current password.', true);
+      return;
+    }
+
+    setSaving(true);
+    setErrorMsg('');
+    setSuccessMsg('');
+    try {
+      await changePassword(currentPassword, newPassword);
+      setCurrentPassword('');
+      setNewPassword('');
+      setConfirmPassword('');
+      showBanner('Password updated. A confirmation email has been sent.');
+      if (timeoutRef.current) clearTimeout(timeoutRef.current);
+      timeoutRef.current = setTimeout(() => {
+        setSuccessMsg('');
+        navigate('/profile/settings');
+      }, 1500);
+    } catch (err: unknown) {
+      const e = err as { message?: string; password?: string[] } | null;
+      const msg = e?.password?.length
+        ? e.password.join(' ')
+        : e?.message || 'Failed to change password. Please try again.';
+      showBanner(msg, true);
+    } finally {
+      setSaving(false);
+    }
+  };
+
   const handleBackNavigation = () => {
     if (settingsTab === 'menu') {
       navigate('/profile');
@@ -228,11 +281,12 @@ const ProfileSettingsScreen: React.FC = () => {
           <ArrowLeft size={20} />
         </button>
         <h1 className="app-header__title">
-          {settingsTab === 'menu' ? 'Settings' : 
+          {settingsTab === 'menu' ? 'Settings' :
            settingsTab === 'profile' ? 'Profile' :
            settingsTab === 'payment' ? 'Billing' :
            settingsTab === 'health' ? 'Health' :
-           settingsTab === 'dietary' ? 'Dietary' : 'Goals'}
+           settingsTab === 'dietary' ? 'Dietary' :
+           settingsTab === 'password' ? 'Change Password' : 'Goals'}
         </h1>
         <span />
       </header>
@@ -290,6 +344,26 @@ const ProfileSettingsScreen: React.FC = () => {
                       <span className="list__body">
                          <span className="list__title">Targets & Goals</span>
                          <span className="list__meta">Dietary: {dietaryPreferences} | Fitness: {fitnessGoal}</span>
+                      </span>
+                      <ChevronRight size={18} className="list__chevron" aria-hidden="true" />
+                    </button>
+                  </li>
+                </ul>
+              </div>
+            </section>
+
+            <section>
+              <h2 className="section-label" style={{ marginBottom: 'var(--sp-2)' }}>Security</h2>
+              <div className="card card--flush">
+                <ul className="list">
+                  <li>
+                    <button type="button" className="list__row" onClick={() => navigate('/profile/settings?tab=password')}>
+                      <span className="icon-btn icon-btn--plain" aria-hidden="true">
+                         <Lock size={18} className="text-secondary" />
+                      </span>
+                      <span className="list__body">
+                         <span className="list__title">Change Password</span>
+                         <span className="list__meta">Update your account password</span>
                       </span>
                       <ChevronRight size={18} className="list__chevron" aria-hidden="true" />
                     </button>
@@ -531,6 +605,65 @@ const ProfileSettingsScreen: React.FC = () => {
               {saving ? 'Saving...' : 'Save Targets & Goals'}
             </button>
           </div>
+        )}
+
+        {settingsTab === 'password' && (
+          <form
+            className="stack fade-in"
+            onSubmit={(e) => {
+              e.preventDefault();
+              handleChangePassword();
+            }}
+          >
+            <p className="text-secondary">
+              Choose a strong new password. Other signed-in devices will be signed out and we will email you a confirmation alert.
+            </p>
+            <section className="card stack">
+              <div className="field">
+                <label htmlFor="currentPassword" className="field__label">Current Password</label>
+                <input
+                  id="currentPassword"
+                  type="password"
+                  className="input"
+                  autoComplete="current-password"
+                  value={currentPassword}
+                  onChange={(e) => setCurrentPassword(e.target.value)}
+                  required
+                />
+              </div>
+              <div className="field">
+                <label htmlFor="newPassword" className="field__label">New Password</label>
+                <input
+                  id="newPassword"
+                  type="password"
+                  className="input"
+                  autoComplete="new-password"
+                  value={newPassword}
+                  onChange={(e) => setNewPassword(e.target.value)}
+                  aria-describedby="change-password-help"
+                  required
+                />
+                <span className="field__hint" id="change-password-help">
+                  At least 8 characters; avoid common or numeric-only passwords.
+                </span>
+              </div>
+              <div className="field">
+                <label htmlFor="confirmPassword" className="field__label">Confirm New Password</label>
+                <input
+                  id="confirmPassword"
+                  type="password"
+                  className="input"
+                  autoComplete="new-password"
+                  value={confirmPassword}
+                  onChange={(e) => setConfirmPassword(e.target.value)}
+                  required
+                />
+              </div>
+            </section>
+            <button type="submit" className="btn btn--primary btn--block" disabled={saving} aria-busy={saving}>
+              {saving ? 'Updating...' : 'Update Password'}
+            </button>
+          </form>
         )}
 
       </main>

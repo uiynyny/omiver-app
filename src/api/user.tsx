@@ -1296,6 +1296,39 @@ export const resetPasswordWithTempPassword = async (
     return response.json();
 };
 
+export interface ChangePasswordResponse {
+    message?: string;
+    token?: string;
+    token_type?: string;
+    password?: string[];
+}
+
+export const changePassword = async (
+    currentPassword: string,
+    newPassword: string
+): Promise<ChangePasswordResponse> => {
+    const response = await fetch(`${API_URL}/change-password`, {
+        method: 'POST',
+        headers: withAuthHeaders({
+            'Content-Type': 'application/json',
+        }),
+        body: JSON.stringify({
+            current_password: currentPassword,
+            new_password: newPassword,
+        }),
+        credentials: 'include',
+    });
+    if (!response.ok) {
+        const errorData = await response.json().catch(() => ({}));
+        throw errorData;
+    }
+    const data: ChangePasswordResponse = await response.json();
+    if (data?.token) {
+        setAuthToken(data.token);
+    }
+    return data;
+};
+
 
 export interface MacroBreakdown {
     protein_g: number;
