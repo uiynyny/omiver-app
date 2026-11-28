@@ -1295,3 +1295,170 @@ export const resetPasswordWithTempPassword = async (
     }
     return response.json();
 };
+
+
+export interface MacroBreakdown {
+    protein_g: number;
+    carb_g: number;
+    fat_g: number;
+    protein_pct?: number;
+    carb_pct?: number;
+    fat_pct?: number;
+}
+
+export interface DashboardGoals {
+    bmr: number;
+    tdee: number;
+    target_calories: number;
+    calorie_deficit_surplus: number;
+    macros: MacroBreakdown;
+}
+
+export interface RecipeIngredient {
+    item: string;
+    amount: string;
+}
+
+export interface RecipeLinkInfo {
+    provider: string;
+    external_id: string;
+    matched_title: string;
+    image_url: string;
+    source_url: string;
+    youtube_url: string;
+    area: string;
+    category: string;
+}
+
+export interface ScheduleMeal {
+    id: string;
+    meal: string;
+    title: string;
+    suggestion: string;
+    recipe_query?: string;
+    prep_time_min: number;
+    servings: number;
+    estimated_calories: number;
+    macros: MacroBreakdown;
+    ingredients: RecipeIngredient[];
+    steps: string[];
+    recipe?: RecipeLinkInfo | null;
+    completed: boolean;
+}
+
+export interface WorkoutExercise {
+    name: string;
+    sets_reps: string;
+}
+
+export interface ScheduleWorkout {
+    day: string;
+    focus: string;
+    title: string;
+    duration_min: number;
+    exercises: WorkoutExercise[];
+    notes: string;
+    completed: boolean;
+}
+
+export interface ScheduleDay {
+    day: string;
+    total_calories: number;
+    total_macros: MacroBreakdown;
+    meals: ScheduleMeal[];
+    workout: ScheduleWorkout | null;
+}
+
+export interface ScheduleResponse {
+    has_schedule: boolean;
+    week_key: string;
+    meal_plan_id: number | null;
+    exercise_plan_id: number | null;
+    updated_at: string | null;
+    used_biomarkers: boolean;
+    has_biomarkers: boolean;
+    dashboard_goals: DashboardGoals;
+    dietary_summary: string;
+    exercise_summary: string;
+    exercise_precautions: string[];
+    days: ScheduleDay[];
+}
+
+export const fetchSchedule = async (
+    clientId: string | number,
+    weekKey?: string
+): Promise<ScheduleResponse> => {
+    const params = new URLSearchParams({ client_id: String(clientId) });
+    if (weekKey) params.set('week_key', weekKey);
+    const response = await fetch(`${API_URL}/schedule?${params.toString()}`, {
+        headers: withAuthHeaders(),
+        credentials: 'include',
+    });
+    if (!response.ok) {
+        const errorData = await response.json().catch(() => ({}));
+        throw new Error(errorData.error || 'Failed to load weekly schedule');
+    }
+    return response.json();
+};
+
+export const generateSchedule = async (
+    clientId: string | number,
+    options: { includeBiomarkers?: boolean; biomarkerTestId?: number; weekKey?: string } = {}
+): Promise<ScheduleResponse> => {
+    const response = await fetch(`${API_URL}/schedule/generate`, {
+        method: 'POST',
+        headers: withAuthHeaders({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify({
+            client_id: clientId,
+            include_biomarkers: options.includeBiomarkers ?? true,
+            biomarker_test_id: options.biomarkerTestId,
+            week_key: options.weekKey,
+        }),
+        credentials: 'include',
+    });
+    if (!response.ok) {
+        const errorData = await response.json().catch(() => ({}));
+        throw new Error(errorData.error || 'Failed to generate weekly schedule');
+    }
+    return response.json();
+};
+
+export const repromptScheduleMeal = async (
+    mealPlanId: number,
+    payload: { day: string; meal_type: string; instruction: string; week_key?: string }
+): Promise<{ day: string; updated_meal: ScheduleMeal; schedule: ScheduleResponse }> => {
+    const response = await fetch(`${API_URL}/mealPlan/${mealPlanId}/reprompt`, {
+        method: 'POST',
+        headers: withAuthHeaders({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify(payload),
+        credentials: 'include',
+    });
+    if (!response.ok) {
+        const errorData = await response.json().catch(() => ({}));
+        throw new Error(errorData.error || 'Failed to swap meal');
+    }
+    return response.json();
+};
+
+export const updateScheduleCompletion = async (payload: {
+    client_id: string | number;
+    meal_plan_id?: number | null;
+    exercise_plan_id?: number | null;
+    week_key: string;
+    day: string;
+    meal_id?: string;
+    workout?: boolean;
+    completed: boolean;
+}): Promise<ScheduleResponse> => {
+    const response = await fetch(`${API_URL}/schedule/completion`, {
+        method: 'PATCH',
+        headers: withAuthHeaders({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify(payload),
+        credentials: 'include',
+    });
+    if (!response.ok) {
+        const errorData = await response.json().catch(() => ({}));
+        throw new Error(errorData.error || 'Failed to update completion');
+    }
+    return response.json();
+};
