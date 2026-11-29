@@ -1,4 +1,5 @@
 import { encryptName, decryptName } from '../utils/crypto';
+import { savePdfBlob } from '../utils/pdfDownload';
 
 const API_URL = (import.meta.env.VITE_API_URL ?? '/api').replace(/\/$/, '');
 const AUTH_TOKEN_KEY = 'omiver_auth_token';
@@ -1190,9 +1191,53 @@ export const fetchRecommendations = async (clientId: string | number, testId?: s
     return response.json();
 }
 
+export interface BiomarkerDeltaReading {
+    label: string;
+    value: string;
+}
+
+export interface BiomarkerDeltaItem {
+    name: string;
+    subtitle: string;
+    readings: BiomarkerDeltaReading[];
+    trajectory: string;
+    tone: 'spike' | 'up' | 'down' | 'stable' | 'neutral';
+    significance: string;
+}
+
+export interface BiomarkerReportListItem {
+    label: string;
+    detail: string;
+}
+
+export interface BiomarkerPlanRow {
+    day: string;
+    fields: { label: string; value: string }[];
+}
+
+export interface BiomarkerPlanSection {
+    kind: 'diet' | 'exercise' | 'table';
+    title: string;
+    rationale: string;
+    headers: string[];
+    rows: BiomarkerPlanRow[];
+}
+
+export interface ParsedBiomarkerReport {
+    title: string;
+    timeline: BiomarkerReportListItem[];
+    deltas: BiomarkerDeltaItem[];
+    insights_title: string;
+    insights_intro: string[];
+    insights: BiomarkerReportListItem[];
+    plan_sections: BiomarkerPlanSection[];
+    summary_paragraphs: string[];
+}
+
 export interface BiomarkerReportResponse {
     primary_id: number;
     report: string;
+    parsed_report?: ParsedBiomarkerReport;
     created_at: string;
     client: number;
     test_ids: number[];
@@ -1208,16 +1253,7 @@ export const downloadRecommendationPdf = async (recommendationId: number | strin
         throw new Error('Failed to download recommendation PDF');
     }
     const blob = await response.blob();
-    const downloadUrl = window.URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = downloadUrl;
-    link.download = filename || `omiver-recommendation-${recommendationId}.pdf`;
-    document.body.appendChild(link);
-    link.click();
-    setTimeout(() => {
-        window.URL.revokeObjectURL(downloadUrl);
-        link.remove();
-    }, 150);
+    await savePdfBlob(blob, filename || `omiver-recommendation-${recommendationId}.pdf`);
 };
 
 export const downloadBiomarkerReportPdf = async (reportId: number | string, filename?: string): Promise<void> => {
@@ -1230,16 +1266,7 @@ export const downloadBiomarkerReportPdf = async (reportId: number | string, file
         throw new Error('Failed to download biomarker report PDF');
     }
     const blob = await response.blob();
-    const downloadUrl = window.URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = downloadUrl;
-    link.download = filename || `omiver-biomarker-report-${reportId}.pdf`;
-    document.body.appendChild(link);
-    link.click();
-    setTimeout(() => {
-        window.URL.revokeObjectURL(downloadUrl);
-        link.remove();
-    }, 150);
+    await savePdfBlob(blob, filename || `omiver-biomarker-report-${reportId}.pdf`);
 };
 
 export const fetchBiomarkerReports = async (clientId: string | number): Promise<BiomarkerReportResponse[]> => {

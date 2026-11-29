@@ -16,6 +16,7 @@ import { formatDate } from '../utils/format';
 
 import './RecommendationsScreen.css';
 import BottomNav from './BottomNav';
+import BiomarkerDeltaReportView from './BiomarkerDeltaReportView';
 
 const RecommendationsScreen: React.FC = () => {
   const navigate = useNavigate();
@@ -338,8 +339,8 @@ const RecommendationsScreen: React.FC = () => {
                       disabled={downloadingReportId === report.primary_id}
                       aria-busy={downloadingReportId === report.primary_id}
                     >
-                      <Download size={14} />
-                      <span className="sr-only">Download PDF</span>
+                      <Download size={14} aria-hidden="true" />
+                      <span>{downloadingReportId === report.primary_id ? 'Saving...' : 'PDF'}</span>
                     </button>
 
                     <button 
@@ -355,25 +356,12 @@ const RecommendationsScreen: React.FC = () => {
                 </div>
                 
                 {expandedReports[report.primary_id] && (
-                  <div className="report-frame">
-                    {/*
-                      This renders HTML produced server-side. `sandbox=""` (an
-                      empty value, not a missing attribute) is the maximally
-                      restrictive setting: no scripts, no forms, no top-level
-                      navigation, and a unique opaque origin so the document
-                      cannot reach back into the app. Do NOT add
-                      `allow-scripts` alongside `allow-same-origin` — together
-                      they let the frame remove its own sandbox.
-                    */}
-                    <iframe
-                      srcDoc={report.report}
-                      title={`Biomarker Report ${report.primary_id}`}
-                      className="report-iframe"
-                      sandbox=""
-                      referrerPolicy="no-referrer"
-                      loading="lazy"
-                    />
-                  </div>
+                  <BiomarkerDeltaReportView
+                    report={report}
+                    downloading={downloadingReportId === report.primary_id}
+                    onDownloadPdf={() => handleDownloadReport(report.primary_id)}
+                    onOpenSchedule={() => navigate('/schedule')}
+                  />
                 )}
               </section>
             ))}
