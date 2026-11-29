@@ -1279,7 +1279,34 @@ export const fetchBiomarkerReports = async (clientId: string | number): Promise<
         throw new Error('Failed to fetch biomarker reports');
     }
     return response.json();
+};
+
+export interface GeneratedBiomarkerReportResponse extends BiomarkerReportResponse {
+    generation_source?: 'llm' | 'fallback';
 }
+
+export const generateBiomarkerReport = async (
+    clientId: string | number,
+    options: { testIds?: number[]; clinicianNotes?: string } = {}
+): Promise<GeneratedBiomarkerReportResponse> => {
+    const response = await fetch(`${API_URL}/biomarker-reports/generate`, {
+        method: 'POST',
+        headers: withAuthHeaders({
+            'Content-Type': 'application/json',
+        }),
+        body: JSON.stringify({
+            client_id: Number(clientId),
+            ...(options.testIds?.length ? { test_ids: options.testIds } : {}),
+            ...(options.clinicianNotes?.trim() ? { clinician_notes: options.clinicianNotes.trim() } : {}),
+        }),
+        credentials: 'include',
+    });
+    if (!response.ok) {
+        const errData = await response.json().catch(() => ({}));
+        throw new Error(errData?.error || errData?.detail || 'Failed to generate biomarker delta report');
+    }
+    return response.json();
+};
 
 export const sendTemporaryPassword = async (email: string): Promise<{ message?: string }> => {
     const response = await fetch(`${API_URL}/password-recovery/send-temp-password`, {

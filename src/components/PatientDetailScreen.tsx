@@ -1,19 +1,24 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
-import { ArrowLeft, CircleUserRound, Calendar, Mail, Package, Download, FileText } from 'lucide-react';
+import { ArrowLeft, CircleUserRound, Calendar, Mail, Package, Download, FileText, FlaskConical, Sparkles, ChevronDown, ChevronUp } from 'lucide-react';
 import { useAppContext } from '../context/AppContext';
 import { 
   updateClient, 
   type Patient, 
   fetchDashboard, 
   fetchRecommendations,
+  fetchBiomarkerReports,
+  generateBiomarkerReport,
   downloadRecommendationPdf,
+  downloadBiomarkerReportPdf,
   type BiomarkerSection, 
+  type BiomarkerReportResponse,
   type Dashboard,
   type RecommendationResponse,
   getProviderPatients
 } from '../api/user';
-import { formatHeight, formatWeight } from '../utils/format';
+import { formatDate, formatHeight, formatWeight } from '../utils/format';
+import BiomarkerDeltaReportView from './BiomarkerDeltaReportView';
 
 const PatientDetailScreen: React.FC = () => {
   const navigate = useNavigate();
@@ -33,7 +38,13 @@ const PatientDetailScreen: React.FC = () => {
   const [editData, setEditData] = useState<Patient | null>(patient ?? null);
   const [dashboardData, setDashboardData] = useState<Dashboard | null>(null);
   const [recommendations, setRecommendations] = useState<RecommendationResponse[]>([]);
+  const [biomarkerReports, setBiomarkerReports] = useState<BiomarkerReportResponse[]>([]);
+  const [expandedReports, setExpandedReports] = useState<Record<number, boolean>>({});
+  const [clinicianNotes, setClinicianNotes] = useState('');
+  const [generatingReport, setGeneratingReport] = useState(false);
+  const [reportError, setReportError] = useState<string | null>(null);
   const [downloadingRecId, setDownloadingRecId] = useState<number | null>(null);
+  const [downloadingReportId, setDownloadingReportId] = useState<number | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -80,6 +91,16 @@ const PatientDetailScreen: React.FC = () => {
         .catch(() => {});
       fetchRecommendations(patient.id)
         .then(data => { if (!cancelled) setRecommendations(data); })
+        .catch(() => {});
+      fetchBiomarkerReports(patient.id)
+        .then(data => {
+          if (!cancelled) {
+            const sorted = (data || []).sort(
+              (a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
+            );
+            setBiomarkerReports(sorted);
+          }
+        })
         .catch(() => {});
     }
     return () => { cancelled = true; };
@@ -136,6 +157,35 @@ const PatientDetailScreen: React.FC = () => {
       // Ignore download errors quietly as per original logic
     } finally {
       setDownloadingRecId(null);
+    }
+  };
+
+  const handleDownloadBiomarkerReport = async (reportId: number) => {
+    try {
+      setDownloadingReportId(reportId);
+      setReportError(null);
+      await downloadBiomarkerReportPdf(reportId);
+    } catch {
+      setReportError('Failed to download Biomarker Delta Report PDF. Please try again.');
+    } finally {
+      setDownloadingReportId(null);
+    }
+  };
+
+  const handleGenerateDeltaReport = async () => {
+    if (!patient?.id || generatingReport) return;
+    setGeneratingReport(true);
+    setReportError(null);
+    try {
+      const created = await generateBiomarkerReport(patient.id, { clinicianNotes });
+      setBiomarkerReports((prev) => [created, ...prev.filter((r) => r.primary_id !== created.primary_id)]);
+      setExpandedReports((prev) => ({ ...prev, [created.primary_id]: true }));
+      setClinicianNotes('');
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Failed to generate Biomarker Delta Report.';
+      setReportError(msg);
+    } finally {
+      setGeneratingReport(false);
     }
   };
 
@@ -398,6 +448,115 @@ const PatientDetailScreen: React.FC = () => {
                 </div>
               </div>
             ))
+          )}
+        </section>
+
+        <section className="card stack">
+          <div className="row-between" style={{ flexWrap: 'wrap', gap: 'var(--sp-2)' }}>
+            <h2 className="section-title" style={{ marginBottom: 0 }}>Biomarker Delta Reports</h2>
+            <button
+              type="button"
+              className="btn btn--primary btn--sm"
+              onClick={handleGenerateDeltaReport}
+              disabled={generatingReport || biomarkers.length === 0}
+              aria-busy={generatingReport}
+            >
+              <Sparkles size={14} aria-hidden="true" />
+              <span>{generatingReport ? 'Generating...' : 'Generate Delta Report'}</span>
+            </button>
+          </div>
+
+          <div className="field">
+            <label htmlFor="clinician-delta-notes" className="field__label">
+              Nutritionist Notes (optional)
+            </label>
+            <textarea
+              id="clinician-delta-notes"
+              className="textarea"
+              rows={2}
+              placeholder="Optional focus for this delta report (e.g. emphasize iron-rich meals, monitor lactate clearance)..."
+              value={clinicianNotes}
+              onChange={(e) => setClinicianNotes(e.target.value)}
+            />
+          </div>
+
+          {reportError && (
+            <div className="error-banner" role="alert">{reportError}</div>
+          )}
+
+          {biomarkerReports.length > 0 ? (
+            <div className="stack-sm">
+              {biomarkerReports.map((report) => {
+                const isOpen = !!expandedReports[report.primary_id];
+                return (
+                  <div key={report.primary_id} className="card card--inset stack-sm">
+                    <div className="row-between">
+                      <button
+                        type="button"
+                        className="row"
+                        onClick={() =>
+                          setExpandedReports((prev) => ({
+                            ...prev,
+                            [report.primary_id]: !prev[report.primary_id],
+                          }))
+                        }
+                        style={{ flex: 1, textAlign: 'left', minWidth: 0 }}
+                      >
+                        <FlaskConical size={18} color="var(--accent)" aria-hidden="true" />
+                        <div className="stack" style={{ gap: '2px', minWidth: 0 }}>
+                          <strong className="text-body">Delta Report #{report.primary_id}</strong>
+                          <span className="text-label text-secondary">
+                            {formatDate(report.created_at)}
+                            {report.test_ids?.length ? ` · ${report.test_ids.length} test(s)` : ''}
+                          </span>
+                        </div>
+                      </button>
+
+                      <div className="row" style={{ gap: 'var(--sp-2)' }}>
+                        <button
+                          type="button"
+                          className="btn btn--secondary btn--sm"
+                          onClick={() => handleDownloadBiomarkerReport(report.primary_id)}
+                          disabled={downloadingReportId === report.primary_id}
+                          aria-busy={downloadingReportId === report.primary_id}
+                        >
+                          <Download size={14} aria-hidden="true" />
+                          <span>{downloadingReportId === report.primary_id ? 'Saving...' : 'PDF'}</span>
+                        </button>
+                        <button
+                          type="button"
+                          className="icon-btn icon-btn--plain"
+                          onClick={() =>
+                            setExpandedReports((prev) => ({
+                              ...prev,
+                              [report.primary_id]: !prev[report.primary_id],
+                            }))
+                          }
+                          aria-expanded={isOpen}
+                          aria-label="Toggle delta report preview"
+                        >
+                          {isOpen ? <ChevronUp size={18} /> : <ChevronDown size={18} />}
+                        </button>
+                      </div>
+                    </div>
+
+                    {isOpen && (
+                      <BiomarkerDeltaReportView
+                        report={report}
+                        downloading={downloadingReportId === report.primary_id}
+                        onDownloadPdf={() => handleDownloadBiomarkerReport(report.primary_id)}
+                      />
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          ) : (
+            <div className="text-secondary">
+              {biomarkers.length === 0
+                ? 'Once lab biomarker tests are recorded for this patient, you can generate a Biomarker Delta Report here.'
+                : 'No Biomarker Delta Reports generated yet. Tap Generate Delta Report above to create one from the patient’s latest test data and dietary preferences.'}
+            </div>
           )}
         </section>
 
