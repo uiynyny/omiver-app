@@ -43,3 +43,73 @@
   text-transform: uppercase;
   letter-spacing: var(--tracking-wide);
 }
+
+
+/* Nutrigo-inspired 2x2 KPI grid & patient adherence rows */
+.provider-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--sp-3);
+}
+
+.provider-kpi-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: var(--sp-3);
+  gap: 4px;
+  text-align: center;
+}
+
+.provider-toolbar {
+  margin-bottom: var(--sp-1);
+}
+
+.provider-search {
+  position: relative;
+}
+
+.provider-search__icon {
+  position: absolute;
+  left: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--text-tertiary);
+  pointer-events: none;
+}
+
+.provider-search__input {
+  padding-left: 36px;
+}
+
+.provider-filter-chip {
+  min-height: 28px;
+  padding: 0 10px;
+  font-size: var(--fs-micro);
+  cursor: pointer;
+}
+
+.patient-diet-chip {
+  min-height: 20px;
+  padding: 0 7px;
+  font-size: 10px;
+}
+
+.patient-adherence {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 2px;
+}
+
+.patient-adherence__bar {
+  width: 64px;
+  flex-shrink: 0;
+}
+
+.patient-adherence__text {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-secondary);
+}

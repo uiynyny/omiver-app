@@ -8,6 +8,7 @@ import {
   fetchDashboard, 
   fetchRecommendations,
   fetchBiomarkerReports,
+  fetchSchedule,
   generateBiomarkerReport,
   downloadRecommendationPdf,
   downloadBiomarkerReportPdf,
@@ -15,10 +16,15 @@ import {
   type BiomarkerReportResponse,
   type Dashboard,
   type RecommendationResponse,
+  type ScheduleMeal,
+  type ScheduleResponse,
   getProviderPatients
 } from '../api/user';
 import { formatDate, formatHeight, formatWeight } from '../utils/format';
+import { getLocalIsoWeekKey } from '../utils/schedule';
 import BiomarkerDeltaReportView from './BiomarkerDeltaReportView';
+import ClientFoodDiaryCard from './ClientFoodDiaryCard';
+import RecipeSheet from './RecipeSheet';
 
 const PatientDetailScreen: React.FC = () => {
   const navigate = useNavigate();
@@ -39,6 +45,9 @@ const PatientDetailScreen: React.FC = () => {
   const [dashboardData, setDashboardData] = useState<Dashboard | null>(null);
   const [recommendations, setRecommendations] = useState<RecommendationResponse[]>([]);
   const [biomarkerReports, setBiomarkerReports] = useState<BiomarkerReportResponse[]>([]);
+  const [patientSchedule, setPatientSchedule] = useState<ScheduleResponse | null>(null);
+  const [loadingSchedule, setLoadingSchedule] = useState(false);
+  const [activeDiaryMeal, setActiveDiaryMeal] = useState<{ day: string; meal: ScheduleMeal } | null>(null);
   const [expandedReports, setExpandedReports] = useState<Record<number, boolean>>({});
   const [clinicianNotes, setClinicianNotes] = useState('');
   const [generatingReport, setGeneratingReport] = useState(false);
@@ -102,6 +111,15 @@ const PatientDetailScreen: React.FC = () => {
           }
         })
         .catch(() => {});
+      setLoadingSchedule(true);
+      fetchSchedule(patient.id, getLocalIsoWeekKey())
+        .then(data => {
+          if (!cancelled) setPatientSchedule(data);
+        })
+        .catch(() => {})
+        .finally(() => {
+          if (!cancelled) setLoadingSchedule(false);
+        });
     }
     return () => { cancelled = true; };
   }, [patient?.id]);
@@ -120,6 +138,20 @@ const PatientDetailScreen: React.FC = () => {
       })),
     }));
   }, [dashboardData]);
+
+  const dietLogsForDiary = useMemo(() => {
+    if (patient?.diet_logs?.length) return patient.diet_logs;
+    if (patient?.dietary_recall) {
+      return [
+        {
+          id: 0,
+          recall: patient.dietary_recall,
+          recorded_at: patient.dietary_recall_created_at || '',
+        },
+      ];
+    }
+    return [];
+  }, [patient]);
 
   if (loadingPatient) {
     return (
@@ -288,6 +320,13 @@ const PatientDetailScreen: React.FC = () => {
             </div>
           </div>
         </section>
+
+        <ClientFoodDiaryCard
+          schedule={patientSchedule}
+          loading={loadingSchedule}
+          dietLogs={dietLogsForDiary}
+          onSelectMeal={(day, meal) => setActiveDiaryMeal({ day, meal })}
+        />
 
         <section className="card stack">
           <h2 className="section-title">Diet & Exercise Intake</h2>
@@ -605,6 +644,14 @@ const PatientDetailScreen: React.FC = () => {
           )}
         </section>
       </main>
+
+      {activeDiaryMeal && (
+        <RecipeSheet
+          day={activeDiaryMeal.day}
+          meal={activeDiaryMeal.meal}
+          onClose={() => setActiveDiaryMeal(null)}
+        />
+      )}
     </div>
   );
 };

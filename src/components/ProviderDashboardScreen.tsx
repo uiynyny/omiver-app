@@ -1,9 +1,9 @@
-import React, { useState, useEffect, useCallback, useRef } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   Copy, CheckCheck, Users, Link2, LogOut, Share2,
   ChevronDown, ChevronUp, Calendar, Weight, Ruler,
-  HeartPulse, Utensils, Target, Mail, ClipboardList,
+  HeartPulse, Utensils, Target, Mail, ClipboardList, Search, Flame,
 } from 'lucide-react';
 import { useAppContext } from '../context/AppContext';
 import { getReferralLink, getProviderPatients, type Patient } from '../api/user';
@@ -29,6 +29,7 @@ const PatientCard = ({ patient, onReview }: { patient: Patient; onReview: (patie
     .slice(0, 2)
     .map((w) => w[0]?.toUpperCase() ?? '')
     .join('');
+  const adherence = patient.weekly_adherence;
 
   return (
     <div className="list__row stack-sm" style={{ padding: 'var(--sp-4)', alignItems: 'stretch' }}>
@@ -37,17 +38,38 @@ const PatientCard = ({ patient, onReview }: { patient: Patient; onReview: (patie
         className="row-between"
         onClick={() => setExpanded((v) => !v)}
         aria-expanded={expanded}
-        style={{ width: '100%', textAlign: 'left', background: 'transparent', padding: 0 }}
+        style={{ width: '100%', textAlign: 'left', background: 'transparent', padding: 0, gap: 'var(--sp-2)' }}
       >
-        <div className="row">
+        <div className="row" style={{ minWidth: 0, flex: 1 }}>
           <div className="patient-avatar">{initials || '?'}</div>
-          <div className="stack" style={{ gap: '2px' }}>
-            <span className="list__title">{patient.full_name}</span>
+          <div className="stack" style={{ gap: '3px', minWidth: 0, flex: 1 }}>
+            <div className="row" style={{ gap: '6px', flexWrap: 'wrap' }}>
+              <span className="list__title truncate">{patient.full_name}</span>
+              {patient.dietary_preferences && (
+                <span className="chip patient-diet-chip">{patient.dietary_preferences}</span>
+              )}
+            </div>
             <span className="list__meta">
               {calcAge(patient.date_of_birth) ?? '—'} yrs
               {patient.gender ? ` · ${patient.gender}` : ''}
               {patient.total_orders > 0 ? ` · ${patient.total_orders} order${patient.total_orders !== 1 ? 's' : ''}` : ''}
             </span>
+            {adherence?.has_schedule ? (
+              <div className="patient-adherence tabular">
+                <div className="progress progress--thin patient-adherence__bar">
+                  <div
+                    className="progress__fill progress__fill--optimal"
+                    style={{ width: `${Math.min(100, adherence.adherence_pct)}%` }}
+                  />
+                </div>
+                <span className="patient-adherence__text">
+                  {adherence.adherence_pct}% meals
+                  {adherence.target_calories ? ` · ${adherence.target_calories} kcal/d` : ''}
+                </span>
+              </div>
+            ) : (
+              <span className="text-label text-tertiary">No weekly schedule yet</span>
+            )}
           </div>
         </div>
         <div className="list__chevron">
@@ -59,7 +81,7 @@ const PatientCard = ({ patient, onReview }: { patient: Patient; onReview: (patie
         <div className="stack-sm fade-in" style={{ marginTop: 'var(--sp-3)' }}>
           <div className="grid-2col">
             <div className="row text-secondary text-body">
-              <Mail size={14} /> <span>{patient.email}</span>
+              <Mail size={14} /> <span className="truncate">{patient.email}</span>
             </div>
             {patient.height && (
               <div className="row text-secondary text-body">
@@ -100,8 +122,9 @@ const PatientCard = ({ patient, onReview }: { patient: Patient; onReview: (patie
             </div>
           )}
 
-          <button type="button" className="btn btn--secondary btn--sm" style={{ marginTop: 'var(--sp-2)' }} onClick={() => onReview(patient)}>
-            Review / Edit Intake
+          <button type="button" className="btn btn--primary btn--sm" style={{ marginTop: 'var(--sp-2)' }} onClick={() => onReview(patient)}>
+            <Utensils size={14} aria-hidden="true" />
+            <span>Food Diary &amp; Profile</span>
           </button>
         </div>
       )}
@@ -122,7 +145,37 @@ const ProviderDashboardScreen = () => {
   const [loading, setLoading] = useState(true);
   const [shareSupported] = useState(() => typeof navigator.share === 'function');
   const [activeTab, setActiveTab] = useState<'patients' | 'referral'>('patients');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [planFilter, setPlanFilter] = useState<'all' | 'active' | 'none'>('all');
   const [refreshing, setRefreshing] = useState(false);
+
+  const dashboardMetrics = useMemo(() => {
+    const activePlans = patients.filter((p) => p.weekly_adherence?.has_schedule);
+    const avgAdherence = activePlans.length
+      ? `${Math.round(activePlans.reduce((sum, p) => sum + (p.weekly_adherence?.adherence_pct ?? 0), 0) / activePlans.length)}%`
+      : '—';
+    const totalOrders = patients.reduce((sum, p) => sum + p.total_orders, 0);
+    return {
+      totalPatients: patients.length,
+      activePlanCount: activePlans.length,
+      avgAdherence,
+      totalOrders,
+    };
+  }, [patients]);
+
+  const filteredPatients = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return patients.filter((p) => {
+      if (planFilter === 'active' && !p.weekly_adherence?.has_schedule) return false;
+      if (planFilter === 'none' && p.weekly_adherence?.has_schedule) return false;
+      if (!q) return true;
+      return (
+        p.full_name.toLowerCase().includes(q) ||
+        p.email.toLowerCase().includes(q) ||
+        (p.dietary_preferences || '').toLowerCase().includes(q)
+      );
+    });
+  }, [patients, searchQuery, planFilter]);
   
   const [pullDistance, setPullDistance] = useState(0);
   const [startY, setStartY] = useState(0);
@@ -249,20 +302,30 @@ const ProviderDashboardScreen = () => {
           <h1 className="display-name">{providerName || 'Provider'}</h1>
         </section>
 
-        <section className="card card--flush row">
-          <div className="stack" style={{ flex: 1, alignItems: 'center', padding: 'var(--sp-4)', gap: '4px' }}>
-            <span className="stat__value">{patients.length}</span>
-            <span className="text-label text-secondary row" style={{ gap: '4px' }}><Users size={14} /> Patients</span>
+        <section className="provider-kpi-grid tabular">
+          <div className="card provider-kpi-card">
+            <span className="stat__value">{dashboardMetrics.totalPatients}</span>
+            <span className="text-label text-secondary row" style={{ gap: '4px' }}>
+              <Users size={14} aria-hidden="true" /> Patients
+            </span>
           </div>
-          <div className="divider" style={{ width: '1px', height: '40px' }} />
-          <div className="stack" style={{ flex: 1, alignItems: 'center', padding: 'var(--sp-4)', gap: '4px' }}>
-            <span className="stat__value">{patients.reduce((sum, p) => sum + p.total_orders, 0)}</span>
-            <span className="text-label text-secondary row" style={{ gap: '4px' }}><ClipboardList size={14} /> Orders</span>
+          <div className="card provider-kpi-card">
+            <span className="stat__value">{dashboardMetrics.activePlanCount}</span>
+            <span className="text-label text-secondary row" style={{ gap: '4px' }}>
+              <Utensils size={14} aria-hidden="true" /> Active Plans
+            </span>
           </div>
-          <div className="divider" style={{ width: '1px', height: '40px' }} />
-          <div className="stack" style={{ flex: 1, alignItems: 'center', padding: 'var(--sp-4)', gap: '4px' }}>
-            <span className="stat__value">{patients.filter((p) => p.latest_test_date).length}</span>
-            <span className="text-label text-secondary row" style={{ gap: '4px' }}><HeartPulse size={14} /> Tests</span>
+          <div className="card provider-kpi-card">
+            <span className="stat__value">{dashboardMetrics.avgAdherence}</span>
+            <span className="text-label text-secondary row" style={{ gap: '4px' }}>
+              <Flame size={14} aria-hidden="true" /> Avg Adherence
+            </span>
+          </div>
+          <div className="card provider-kpi-card">
+            <span className="stat__value">{dashboardMetrics.totalOrders}</span>
+            <span className="text-label text-secondary row" style={{ gap: '4px' }}>
+              <ClipboardList size={14} aria-hidden="true" /> Total Orders
+            </span>
           </div>
         </section>
 
@@ -290,7 +353,7 @@ const ProviderDashboardScreen = () => {
         </div>
 
         {activeTab === 'patients' && (
-          <section className="fade-in">
+          <section className="fade-in stack-sm">
             {loading ? (
               <div className="stack-sm" aria-busy="true">
                 <span className="sr-only">Loading patients...</span>
@@ -308,11 +371,51 @@ const ProviderDashboardScreen = () => {
                 </button>
               </div>
             ) : (
-              <div className="card card--flush list">
-                {patients.map((p) => (
-                  <PatientCard key={p.id} patient={p} onReview={handleReviewPatient} />
-                ))}
-              </div>
+              <>
+                <div className="provider-toolbar stack-sm">
+                  <div className="provider-search">
+                    <Search size={16} className="provider-search__icon" aria-hidden="true" />
+                    <input
+                      type="search"
+                      className="input provider-search__input"
+                      placeholder="Search client name, email, or diet style..."
+                      value={searchQuery}
+                      onChange={(e) => setSearchQuery(e.target.value)}
+                      aria-label="Search patients"
+                    />
+                  </div>
+                  <div className="row" style={{ gap: '6px', flexWrap: 'wrap' }} role="group" aria-label="Filter patients by plan status">
+                    {(
+                      [
+                        ['all', `All (${patients.length})`],
+                        ['active', `Active Plan (${dashboardMetrics.activePlanCount})`],
+                        ['none', `No Plan (${patients.length - dashboardMetrics.activePlanCount})`],
+                      ] as const
+                    ).map(([key, label]) => (
+                      <button
+                        key={key}
+                        type="button"
+                        className={`chip provider-filter-chip ${planFilter === key ? 'chip--accent' : ''}`}
+                        onClick={() => setPlanFilter(key)}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {filteredPatients.length === 0 ? (
+                  <div className="card text-secondary text-body" style={{ textAlign: 'center', padding: 'var(--sp-5)' }}>
+                    No clients match that search or filter.
+                  </div>
+                ) : (
+                  <div className="card card--flush list">
+                    {filteredPatients.map((p) => (
+                      <PatientCard key={p.id} patient={p} onReview={handleReviewPatient} />
+                    ))}
+                  </div>
+                )}
+              </>
             )}
           </section>
         )}

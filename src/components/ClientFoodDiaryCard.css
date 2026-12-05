@@ -1,0 +1,157 @@
+/* Nutrigo-inspired Client Food Diary card styles */
+
+.diary-chip {
+  min-height: 24px;
+  padding: 0 9px;
+  font-size: var(--fs-micro);
+}
+
+.diary-week-strip {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 6px;
+}
+
+.diary-day-pill {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 8px 4px;
+  border-radius: var(--r-md);
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--text-secondary);
+  font-size: var(--fs-label);
+  font-weight: 700;
+  transition: background var(--dur) var(--ease), border-color var(--dur) var(--ease);
+}
+
+.diary-day-pill.is-today {
+  border-color: var(--accent);
+}
+
+.diary-day-pill.is-selected {
+  background: var(--accent-soft);
+  border-color: var(--accent-strong);
+  color: var(--accent-strong);
+}
+
+.diary-day-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: var(--r-full);
+  background: transparent;
+}
+
+.diary-day-dot.is-logged {
+  background: var(--optimal);
+}
+
+.diary-macro-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: var(--sp-2);
+}
+
+.diary-macro {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.diary-macro__head {
+  display: flex;
+  justify-content: space-between;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.diary-meal-row {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  padding: var(--sp-2);
+  text-align: left;
+  transition: border-color var(--dur) var(--ease), transform var(--dur) var(--ease);
+}
+
+.diary-meal-row.is-logged {
+  border-color: var(--optimal-soft);
+}
+
+.diary-meal-thumb {
+  width: 56px;
+  height: 56px;
+  border-radius: var(--r-md);
+  overflow: hidden;
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+
+.diary-meal-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.diary-meal-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.diary-meal-slot {
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--accent-strong);
+}
+
+.diary-meal-title {
+  font-weight: 600;
+  font-size: var(--fs-body);
+  color: var(--text);
+  line-height: 1.25;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.diary-status-chip {
+  min-height: 24px;
+  padding: 0 8px;
+  font-size: 11px;
+  gap: 3px;
+  flex-shrink: 0;
+}
+
+.diary-recall {
+  border-top: 1px solid var(--divider);
+  padding-top: var(--sp-3);
+}
+
+.diary-recall__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.diary-recall__item {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: var(--sp-3);
+}

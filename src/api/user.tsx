@@ -313,6 +313,20 @@ export interface PaymentConfirmationResponse {
     order_id?: number;
 }
 
+export interface DiaryLogEntry {
+    id: number;
+    recall: string;
+    recorded_at: string;
+}
+
+export interface WeeklyAdherenceSummary {
+    has_schedule: boolean;
+    meals_completed: number;
+    meals_total: number;
+    adherence_pct: number;
+    target_calories: number | null;
+}
+
 export interface Patient {
     id: number;
     email: string;
@@ -328,6 +342,11 @@ export interface Patient {
     dietary_preferences: string;
     dietary_recall?: string;
     exercise_recall?: string;
+    dietary_recall_created_at?: string | null;
+    exercise_recall_created_at?: string | null;
+    diet_logs?: DiaryLogEntry[];
+    exercise_logs?: DiaryLogEntry[];
+    weekly_adherence?: WeeklyAdherenceSummary;
     dietary_typicality?: number | null;
     dietary_preference_mode?: string;
     preferred_cuisines?: string;
