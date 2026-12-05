@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   X,
   Clock,
@@ -11,20 +11,28 @@ import {
   Check,
 } from 'lucide-react';
 import type { ScheduleMeal } from '../api/user';
+import { getMealImageCandidates } from '../utils/mealImages';
 import { buildFallbackRecipeUrl, isSafeHttpUrl, scaleIngredientAmount } from '../utils/schedule';
 
 type Props = {
   day: string;
   meal: ScheduleMeal;
   onClose: () => void;
-  onRequestSwap: () => void;
+  onRequestSwap?: () => void;
 };
 
 const RecipeSheet: React.FC<Props> = ({ day, meal, onClose, onRequestSwap }) => {
   const baseServings = Math.max(1, meal.servings || 1);
   const [servings, setServings] = useState(baseServings);
   const [checkedIngredients, setCheckedIngredients] = useState<Record<number, boolean>>({});
-  const [imgFailed, setImgFailed] = useState(false);
+  const imageCandidates = useMemo(() => getMealImageCandidates(meal), [meal]);
+  const [imgIdx, setImgIdx] = useState(0);
+
+  useEffect(() => {
+    setImgIdx(0);
+    setServings(Math.max(1, meal.servings || 1));
+    setCheckedIngredients({});
+  }, [meal.id, meal.recipe?.image_url, meal.servings]);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -40,8 +48,7 @@ const RecipeSheet: React.FC<Props> = ({ day, meal, onClose, onRequestSwap }) => 
   const scaledCarbs = Math.round((meal.macros?.carb_g || 0) * ratio);
   const scaledFat = Math.round((meal.macros?.fat_g || 0) * ratio);
 
-  const rawImageUrl = meal.recipe?.image_url?.trim() || '';
-  const imageUrl = !imgFailed && isSafeHttpUrl(rawImageUrl) ? rawImageUrl : '';
+  const imageUrl = imgIdx < imageCandidates.length ? imageCandidates[imgIdx] : '';
   const rawSourceUrl = meal.recipe?.source_url?.trim() || '';
   const sourceUrl = isSafeHttpUrl(rawSourceUrl) ? rawSourceUrl : '';
   const rawYoutubeUrl = meal.recipe?.youtube_url?.trim() || '';
@@ -69,8 +76,15 @@ const RecipeSheet: React.FC<Props> = ({ day, meal, onClose, onRequestSwap }) => 
               src={imageUrl}
               alt={meal.title}
               className="recipe-hero__img"
-              onError={() => setImgFailed(true)}
+              onError={() => setImgIdx((idx) => idx + 1)}
             />
+            <div className="recipe-hero__scrim" aria-hidden="true" />
+            <div className="recipe-hero__overlay">
+              <span className="recipe-hero__pill">{day} · {meal.meal}</span>
+              <span className="recipe-hero__pill tabular">
+                <Clock size={12} aria-hidden="true" /> {meal.prep_time_min || 15} min
+              </span>
+            </div>
             <button
               type="button"
               className="icon-btn recipe-hero__close"
@@ -241,14 +255,16 @@ const RecipeSheet: React.FC<Props> = ({ day, meal, onClose, onRequestSwap }) => 
                 </a>
               )}
 
-              <button
-                type="button"
-                className="btn btn--secondary btn--sm"
-                onClick={onRequestSwap}
-              >
-                <ArrowLeftRight size={15} aria-hidden="true" />
-                <span>Swap Meal</span>
-              </button>
+              {onRequestSwap && (
+                <button
+                  type="button"
+                  className="btn btn--secondary btn--sm"
+                  onClick={onRequestSwap}
+                >
+                  <ArrowLeftRight size={15} aria-hidden="true" />
+                  <span>Swap Meal</span>
+                </button>
+              )}
             </div>
             {meal.recipe?.matched_title && (
               <p className="text-label text-tertiary">

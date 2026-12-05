@@ -7,17 +7,13 @@ import {
   ChevronDown,
   ChevronUp,
   Clock,
-  Coffee,
   Dumbbell,
   ExternalLink,
   Flame,
   PlayCircle,
   RefreshCw,
-  Salad,
   ShoppingCart,
   Sparkles,
-  Utensils,
-  Apple,
 } from 'lucide-react';
 import { useAppContext } from '../context/AppContext';
 import {
@@ -38,6 +34,7 @@ import {
   type WeekdayName,
 } from '../utils/schedule';
 import BottomNav from './BottomNav';
+import MealPhoto from './MealPhoto';
 import RecipeSheet from './RecipeSheet';
 import MealSwapSheet from './MealSwapSheet';
 import ShoppingListSheet from './ShoppingListSheet';
@@ -49,19 +46,6 @@ const focusChipClass = (focus: string): string => {
   if (f.includes('cardio')) return 'chip chip--optimal';
   if (f.includes('mobility') || f.includes('recovery')) return 'chip chip--watch';
   return 'chip';
-};
-
-const MealSlotIcon: React.FC<{ meal: string }> = ({ meal }) => {
-  switch (meal.toLowerCase()) {
-    case 'breakfast':
-      return <Coffee size={20} aria-hidden="true" />;
-    case 'lunch':
-      return <Salad size={20} aria-hidden="true" />;
-    case 'snack':
-      return <Apple size={20} aria-hidden="true" />;
-    default:
-      return <Utensils size={20} aria-hidden="true" />;
-  }
 };
 
 const ScheduleScreen: React.FC = () => {
@@ -88,7 +72,6 @@ const ScheduleScreen: React.FC = () => {
   const [shoppingSheetScope, setShoppingSheetScope] = useState<'day' | 'week' | null>(null);
   const [swapping, setSwapping] = useState(false);
   const [swapError, setSwapError] = useState('');
-  const [brokenImages, setBrokenImages] = useState<Record<string, boolean>>({});
 
   const loadScheduleData = useCallback(async () => {
     if (!clientId) {
@@ -123,7 +106,6 @@ const ScheduleScreen: React.FC = () => {
         weekKey,
       });
       setSchedule(data);
-      setBrokenImages({});
     } catch (err) {
       setActionError(err instanceof Error ? err.message : 'Failed to generate your weekly schedule.');
     } finally {
@@ -578,8 +560,6 @@ const ScheduleScreen: React.FC = () => {
 
                   <div className="stack-sm">
                     {activeDayObj.meals.map((meal) => {
-                      const imgKey = `${meal.id}:${meal.recipe?.image_url || ''}`;
-                      const imgUrl = !brokenImages[imgKey] && meal.recipe?.image_url ? meal.recipe.image_url : '';
                       const hasExternalRecipe = !!(meal.recipe?.source_url || meal.recipe?.youtube_url);
                       return (
                         <article
@@ -592,18 +572,8 @@ const ScheduleScreen: React.FC = () => {
                             onClick={() => setActiveRecipe({ day: activeDayObj.day, meal })}
                           >
                             <div className="meal-card__thumb">
-                              {imgUrl ? (
-                                <img
-                                  src={imgUrl}
-                                  alt={meal.title}
-                                  loading="lazy"
-                                  onError={() =>
-                                    setBrokenImages((prev) => ({ ...prev, [imgKey]: true }))
-                                  }
-                                />
-                              ) : (
-                                <MealSlotIcon meal={meal.meal} />
-                              )}
+                              <MealPhoto meal={meal} alt={meal.title} />
+                              <span className="meal-card__thumb-tag">{meal.meal}</span>
                             </div>
 
                             <div className="meal-card__body">
@@ -808,7 +778,9 @@ const ScheduleScreen: React.FC = () => {
                       <div className="week-card__meals">
                         {dayObj.meals.map((m) => (
                           <div key={m.id} className="week-card__meal-row">
-                            <span className="week-card__meal-slot">{m.meal.slice(0, 1)}</span>
+                            <span className="week-card__meal-thumb">
+                              <MealPhoto meal={m} alt={m.title} letterFallback />
+                            </span>
                             <span className={`truncate ${m.completed ? 'is-struck' : ''}`}>{m.title}</span>
                           </div>
                         ))}
