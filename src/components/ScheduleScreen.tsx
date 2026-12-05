@@ -14,6 +14,7 @@ import {
   PlayCircle,
   RefreshCw,
   Salad,
+  ShoppingCart,
   Sparkles,
   Utensils,
   Apple,
@@ -39,6 +40,7 @@ import {
 import BottomNav from './BottomNav';
 import RecipeSheet from './RecipeSheet';
 import MealSwapSheet from './MealSwapSheet';
+import ShoppingListSheet from './ShoppingListSheet';
 import './ScheduleScreen.css';
 
 const focusChipClass = (focus: string): string => {
@@ -83,6 +85,7 @@ const ScheduleScreen: React.FC = () => {
 
   const [activeRecipe, setActiveRecipe] = useState<{ day: string; meal: ScheduleMeal } | null>(null);
   const [swapTarget, setSwapTarget] = useState<{ day: string; meal: ScheduleMeal } | null>(null);
+  const [shoppingSheetScope, setShoppingSheetScope] = useState<'day' | 'week' | null>(null);
   const [swapping, setSwapping] = useState(false);
   const [swapError, setSwapError] = useState('');
   const [brokenImages, setBrokenImages] = useState<Record<string, boolean>>({});
@@ -556,11 +559,21 @@ const ScheduleScreen: React.FC = () => {
 
                 {/* Meals section (SideChef recipe-linked meal cards) */}
                 <section className="stack-sm">
-                  <div className="row-between">
-                    <h2 className="section-label">Meals</h2>
-                    <span className="text-label text-tertiary tabular">
-                      {plannedTotals.calories} kcal planned
-                    </span>
+                  <div className="row-between" style={{ gap: 'var(--sp-2)', flexWrap: 'wrap' }}>
+                    <div className="row" style={{ gap: 'var(--sp-2)' }}>
+                      <h2 className="section-label">Meals</h2>
+                      <span className="text-label text-tertiary tabular">
+                        · {plannedTotals.calories} kcal planned
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      className="btn btn--secondary btn--sm shopping-trigger-btn"
+                      onClick={() => setShoppingSheetScope('day')}
+                    >
+                      <ShoppingCart size={14} aria-hidden="true" />
+                      <span>Shopping List</span>
+                    </button>
                   </div>
 
                   <div className="stack-sm">
@@ -752,6 +765,17 @@ const ScheduleScreen: React.FC = () => {
             ) : (
               /* Week overview (Eat This Much compact 7-day view) */
               <div className="stack-sm fade-in">
+                <div className="row-between" style={{ gap: 'var(--sp-2)' }}>
+                  <h2 className="section-label">7-Day Overview</h2>
+                  <button
+                    type="button"
+                    className="btn btn--secondary btn--sm shopping-trigger-btn"
+                    onClick={() => setShoppingSheetScope('week')}
+                  >
+                    <ShoppingCart size={14} aria-hidden="true" />
+                    <span>Week Shopping List</span>
+                  </button>
+                </div>
                 {schedule.days.map((dayObj) => {
                   const isToday = dayObj.day === todayWeekday;
                   const doneCount = dayObj.meals.filter((m) => m.completed).length;
@@ -884,6 +908,17 @@ const ScheduleScreen: React.FC = () => {
           error={swapError}
           onClose={() => setSwapTarget(null)}
           onSubmit={(instruction) => void handleSwapSubmit(instruction)}
+        />
+      )}
+
+      {shoppingSheetScope && activeDayObj && schedule && (
+        <ShoppingListSheet
+          weekKey={weekKey}
+          activeDay={activeDayObj}
+          allDays={schedule.days}
+          todayWeekday={todayWeekday}
+          initialScope={shoppingSheetScope}
+          onClose={() => setShoppingSheetScope(null)}
         />
       )}
 

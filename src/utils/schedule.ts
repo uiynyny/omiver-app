@@ -51,7 +51,17 @@ const UNICODE_FRACTIONS: Record<string, string> = {
   '⅛': '1/8',
 };
 
-const parseQuantityToken = (token: string): number | null => {
+export const normalizeFractionText = (raw: string): string => {
+  let normalized = raw.trim().replace(/(\d)([¼½¾⅓⅔⅛])/g, '$1 $2');
+  for (const [sym, ascii] of Object.entries(UNICODE_FRACTIONS)) {
+    if (normalized.includes(sym)) {
+      normalized = normalized.replaceAll(sym, ascii);
+    }
+  }
+  return normalized;
+};
+
+export const parseQuantityToken = (token: string): number | null => {
   const trimmed = token.trim();
   const mixed = trimmed.match(/^(\d+)\s+(\d+)\/(\d+)$/);
   if (mixed) {
@@ -69,7 +79,7 @@ const parseQuantityToken = (token: string): number | null => {
   return Number.isFinite(num) && trimmed.length > 0 ? num : null;
 };
 
-const formatScaledNumber = (value: number): string => {
+export const formatScaledNumber = (value: number): string => {
   if (!Number.isFinite(value) || value <= 0) return '0';
   const rounded = Math.round(value * 100) / 100;
   const whole = Math.floor(rounded);
@@ -112,12 +122,7 @@ export const scaleIngredientAmount = (
   const factor = targetServings / baseServings;
   if (!Number.isFinite(factor) || factor <= 0) return amount;
 
-  let normalized = amount.trim().replace(/(\d)([¼½¾⅓⅔⅛])/g, '$1 $2');
-  for (const [sym, ascii] of Object.entries(UNICODE_FRACTIONS)) {
-    if (normalized.includes(sym)) {
-      normalized = normalized.replace(sym, ascii);
-    }
-  }
+  const normalized = normalizeFractionText(amount);
 
   // Range: e.g. "2-3 cloves" or "1/2 - 1 cup"
   const rangeMatch = normalized.match(
