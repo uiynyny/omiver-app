@@ -359,6 +359,30 @@ export interface Patient {
     created_at: string;
     latest_test_date: string | null;
     total_orders: number;
+    notes_count?: number;
+}
+
+export type ProviderNoteCategory = 'GENERAL' | 'FOLLOW_UP' | 'NUTRITION' | 'BIOMARKERS';
+
+export interface ProviderNote {
+    id: number;
+    provider: number;
+    patient: number | null;
+    patient_name: string | null;
+    title: string;
+    content: string;
+    category: ProviderNoteCategory;
+    pinned: boolean;
+    created_at: string;
+    updated_at: string;
+}
+
+export interface ProviderNoteInput {
+    patient_id?: number | null;
+    title?: string;
+    content: string;
+    category?: ProviderNoteCategory;
+    pinned?: boolean;
 }
 
 export type ClientUpdateResponse = Patient;
@@ -1567,4 +1591,80 @@ export const updateScheduleCompletion = async (payload: {
         throw new Error(errorData.error || 'Failed to update completion');
     }
     return response.json();
+};
+
+export const fetchProviderNotes = async (options: {
+    patientId?: number | 'general';
+    category?: ProviderNoteCategory;
+    q?: string;
+} = {}): Promise<ProviderNote[]> => {
+    const params = new URLSearchParams();
+    if (options.patientId !== undefined) {
+        params.set('patient_id', String(options.patientId));
+    }
+    if (options.category) {
+        params.set('category', options.category);
+    }
+    if (options.q?.trim()) {
+        params.set('q', options.q.trim());
+    }
+    const qs = params.toString();
+    const response = await fetch(`${API_URL}/provider/notes${qs ? `?${qs}` : ''}`, {
+        headers: withAuthHeaders(),
+        credentials: 'include',
+    });
+    if (!response.ok) {
+        const errorData = await response.json().catch(() => ({}));
+        throw new Error(errorData.error || 'Failed to load notes');
+    }
+    return response.json();
+};
+
+export const createProviderNote = async (payload: ProviderNoteInput): Promise<ProviderNote> => {
+    const response = await fetch(`${API_URL}/provider/notes`, {
+        method: 'POST',
+        headers: withAuthHeaders({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify(payload),
+        credentials: 'include',
+    });
+    if (!response.ok) {
+        const errorData = await response.json().catch(() => ({}));
+        const firstFieldErr = typeof errorData === 'object' && errorData
+            ? Object.values(errorData).flat()[0]
+            : null;
+        throw new Error(errorData.error || (typeof firstFieldErr === 'string' ? firstFieldErr : 'Failed to save note'));
+    }
+    return response.json();
+};
+
+export const updateProviderNote = async (
+    noteId: number,
+    payload: Partial<ProviderNoteInput>
+): Promise<ProviderNote> => {
+    const response = await fetch(`${API_URL}/provider/notes/${noteId}`, {
+        method: 'PATCH',
+        headers: withAuthHeaders({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify(payload),
+        credentials: 'include',
+    });
+    if (!response.ok) {
+        const errorData = await response.json().catch(() => ({}));
+        const firstFieldErr = typeof errorData === 'object' && errorData
+            ? Object.values(errorData).flat()[0]
+            : null;
+        throw new Error(errorData.error || (typeof firstFieldErr === 'string' ? firstFieldErr : 'Failed to update note'));
+    }
+    return response.json();
+};
+
+export const deleteProviderNote = async (noteId: number): Promise<void> => {
+    const response = await fetch(`${API_URL}/provider/notes/${noteId}`, {
+        method: 'DELETE',
+        headers: withAuthHeaders(),
+        credentials: 'include',
+    });
+    if (!response.ok) {
+        const errorData = await response.json().catch(() => ({}));
+        throw new Error(errorData.error || 'Failed to delete note');
+    }
 };

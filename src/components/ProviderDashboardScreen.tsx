@@ -3,12 +3,19 @@ import { useNavigate } from 'react-router-dom';
 import {
   Copy, CheckCheck, Users, Link2, LogOut, Share2,
   ChevronDown, ChevronUp, Calendar, Weight, Ruler,
-  HeartPulse, Utensils, Target, Mail, ClipboardList, Search, Flame,
+  HeartPulse, Utensils, Target, Mail, ClipboardList, Search, Flame, NotebookPen,
 } from 'lucide-react';
 import { useAppContext } from '../context/AppContext';
-import { getReferralLink, getProviderPatients, type Patient } from '../api/user';
+import {
+  getReferralLink,
+  getProviderPatients,
+  fetchProviderNotes,
+  type Patient,
+  type ProviderNote,
+} from '../api/user';
 import { useLogout } from '../hooks/useLogout';
 import { formatHeight, formatWeight, calcAge } from '../utils/format';
+import ProviderNotesPanel from './ProviderNotesPanel';
 import './ProviderDashboardScreen.css';
 
 function buildReferralUrl(code: string): string {
@@ -22,7 +29,15 @@ function formatDateStr(iso: string | null): string {
   return new Date(iso).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' });
 }
 
-const PatientCard = ({ patient, onReview }: { patient: Patient; onReview: (patient: Patient) => void }) => {
+const PatientCard = ({
+  patient,
+  onReview,
+  onOpenNotes,
+}: {
+  patient: Patient;
+  onReview: (patient: Patient) => void;
+  onOpenNotes: (patient: Patient) => void;
+}) => {
   const [expanded, setExpanded] = useState(false);
   const initials = patient.full_name
     .split(' ')
@@ -47,6 +62,11 @@ const PatientCard = ({ patient, onReview }: { patient: Patient; onReview: (patie
               <span className="list__title truncate">{patient.full_name}</span>
               {patient.dietary_preferences && (
                 <span className="chip patient-diet-chip">{patient.dietary_preferences}</span>
+              )}
+              {(patient.notes_count ?? 0) > 0 && (
+                <span className="chip patient-notes-chip">
+                  <NotebookPen size={10} aria-hidden="true" /> {patient.notes_count}
+                </span>
               )}
             </div>
             <span className="list__meta">
@@ -122,10 +142,16 @@ const PatientCard = ({ patient, onReview }: { patient: Patient; onReview: (patie
             </div>
           )}
 
-          <button type="button" className="btn btn--primary btn--sm" style={{ marginTop: 'var(--sp-2)' }} onClick={() => onReview(patient)}>
-            <Utensils size={14} aria-hidden="true" />
-            <span>Food Diary &amp; Profile</span>
-          </button>
+          <div className="patient-card__actions" style={{ marginTop: 'var(--sp-2)' }}>
+            <button type="button" className="btn btn--primary btn--sm" onClick={() => onReview(patient)}>
+              <Utensils size={14} aria-hidden="true" />
+              <span>Food Diary &amp; Profile</span>
+            </button>
+            <button type="button" className="btn btn--secondary btn--sm" onClick={() => onOpenNotes(patient)}>
+              <NotebookPen size={14} aria-hidden="true" />
+              <span>{(patient.notes_count ?? 0) > 0 ? `Notes (${patient.notes_count})` : 'Add Note'}</span>
+            </button>
+          </div>
         </div>
       )}
     </div>
@@ -144,7 +170,9 @@ const ProviderDashboardScreen = () => {
   const copiedTimerRef = useRef<number | null>(null);
   const [loading, setLoading] = useState(true);
   const [shareSupported] = useState(() => typeof navigator.share === 'function');
-  const [activeTab, setActiveTab] = useState<'patients' | 'referral'>('patients');
+  const [activeTab, setActiveTab] = useState<'patients' | 'notes' | 'referral'>('patients');
+  const [notesPatientFilter, setNotesPatientFilter] = useState<'all' | 'general' | number>('all');
+  const [notesCount, setNotesCount] = useState<number>(0);
   const [searchQuery, setSearchQuery] = useState('');
   const [planFilter, setPlanFilter] = useState<'all' | 'active' | 'none'>('all');
   const [refreshing, setRefreshing] = useState(false);
@@ -192,14 +220,16 @@ const ProviderDashboardScreen = () => {
       return;
     }
     try {
-      const [refData, patData] = await Promise.all([
+      const [refData, patData, notesData] = await Promise.all([
         getReferralLink(clientId),
-        getProviderPatients(clientId)
+        getProviderPatients(clientId),
+        fetchProviderNotes().catch(() => [] as ProviderNote[]),
       ]);
       if (isMounted.current) {
         setReferralCode(refData.referral_code);
         dispatch({ type: 'UPDATE_REGISTRATION', payload: { referralCode: refData.referral_code } });
         setPatients(patData);
+        setNotesCount(notesData.length);
       }
     } catch {
       // Ignored
@@ -276,6 +306,33 @@ const ProviderDashboardScreen = () => {
     navigate(`/provider/patient/${patient.id}`, { state: { patient } });
   };
 
+  const handleOpenPatientNotes = (patient: Patient) => {
+    setNotesPatientFilter(patient.id);
+    setActiveTab('notes');
+  };
+
+  const handleOpenPatientById = (patientId: number) => {
+    const match = patients.find((p) => p.id === patientId);
+    if (match) {
+      navigate(`/provider/patient/${match.id}`, { state: { patient: match } });
+    } else {
+      navigate(`/provider/patient/${patientId}`);
+    }
+  };
+
+  const handleNotesChange = useCallback((updatedNotes: ProviderNote[]) => {
+    setNotesCount(updatedNotes.length);
+    const countsByPatient = new Map<number, number>();
+    for (const n of updatedNotes) {
+      if (typeof n.patient === 'number') {
+        countsByPatient.set(n.patient, (countsByPatient.get(n.patient) ?? 0) + 1);
+      }
+    }
+    setPatients((prev) =>
+      prev.map((p) => ({ ...p, notes_count: countsByPatient.get(p.id) ?? 0 }))
+    );
+  }, []);
+
   return (
     <div
       className="screen"
@@ -339,6 +396,17 @@ const ProviderDashboardScreen = () => {
             onClick={() => setActiveTab('patients')}
           >
             <Users size={16} /> Patients
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === 'notes'}
+            className="segmented__item row"
+            style={{ justifyContent: 'center' }}
+            onClick={() => setActiveTab('notes')}
+          >
+            <NotebookPen size={16} />
+            <span>Notes{notesCount > 0 ? ` (${notesCount})` : ''}</span>
           </button>
           <button
             type="button"
@@ -411,13 +479,29 @@ const ProviderDashboardScreen = () => {
                 ) : (
                   <div className="card card--flush list">
                     {filteredPatients.map((p) => (
-                      <PatientCard key={p.id} patient={p} onReview={handleReviewPatient} />
+                      <PatientCard
+                        key={p.id}
+                        patient={p}
+                        onReview={handleReviewPatient}
+                        onOpenNotes={handleOpenPatientNotes}
+                      />
                     ))}
                   </div>
                 )}
               </>
             )}
           </section>
+        )}
+
+        {activeTab === 'notes' && (
+          <div className="fade-in">
+            <ProviderNotesPanel
+              patients={patients}
+              initialPatientFilter={notesPatientFilter}
+              onOpenPatient={handleOpenPatientById}
+              onNotesChange={handleNotesChange}
+            />
+          </div>
         )}
 
         {activeTab === 'referral' && (

@@ -24,6 +24,7 @@ import { formatDate, formatHeight, formatWeight } from '../utils/format';
 import { getLocalIsoWeekKey } from '../utils/schedule';
 import BiomarkerDeltaReportView from './BiomarkerDeltaReportView';
 import ClientFoodDiaryCard from './ClientFoodDiaryCard';
+import ProviderNotesPanel from './ProviderNotesPanel';
 import RecipeSheet from './RecipeSheet';
 
 const PatientDetailScreen: React.FC = () => {
@@ -326,6 +327,11 @@ const PatientDetailScreen: React.FC = () => {
           loading={loadingSchedule}
           dietLogs={dietLogsForDiary}
           onSelectMeal={(day, meal) => setActiveDiaryMeal({ day, meal })}
+        />
+
+        <ProviderNotesPanel
+          patientId={patient.id}
+          patientName={patient.full_name || `${patient.first_name} ${patient.last_name}`.trim() || patient.email}
         />
 
         <section className="card stack">

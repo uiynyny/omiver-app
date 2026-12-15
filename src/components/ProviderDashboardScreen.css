@@ -113,3 +113,24 @@
   font-weight: 600;
   color: var(--text-secondary);
 }
+
+.patient-notes-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  min-height: 20px;
+  padding: 0 7px;
+  font-size: 10px;
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+}
+
+.patient-card__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+}
+
+.patient-card__actions .btn {
+  flex: 1 1 140px;
+}

@@ -1,0 +1,192 @@
+.provider-notes__composer {
+  padding: var(--sp-4);
+}
+
+.provider-notes__composer-row {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: var(--sp-2);
+}
+
+@media (min-width: 560px) {
+  .provider-notes__composer-row {
+    grid-template-columns: minmax(0, 1.3fr) minmax(0, 0.9fr);
+  }
+}
+
+.provider-notes__composer-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2);
+}
+
+.provider-notes__category-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.provider-notes__cat-chip,
+.provider-notes__filter-chip {
+  min-height: 28px;
+  padding: 0 10px;
+  font-size: var(--fs-micro);
+  cursor: pointer;
+}
+
+.provider-notes__pin-btn.is-pinned {
+  border-color: var(--accent);
+  color: var(--accent-strong);
+  background: var(--accent-soft);
+}
+
+.provider-notes__search {
+  position: relative;
+}
+
+.provider-notes__search-icon {
+  position: absolute;
+  left: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--text-tertiary);
+  pointer-events: none;
+}
+
+.provider-notes__search-input {
+  padding-left: 34px;
+}
+
+.provider-notes__filter-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.provider-notes__cat-filter {
+  margin-left: auto;
+  width: auto;
+  min-height: 30px;
+  padding: 4px 28px 4px 10px;
+  font-size: var(--fs-micro);
+}
+
+.provider-notes__empty {
+  text-align: center;
+  padding: var(--sp-5) var(--sp-3);
+  border: 1px dashed var(--border);
+  border-radius: var(--r-md);
+}
+
+.provider-note-item {
+  padding: var(--sp-4);
+  border: 1px solid var(--border);
+}
+
+.provider-note-item--pinned {
+  border-color: var(--accent);
+  background: linear-gradient(180deg, var(--accent-soft) 0%, var(--surface) 44%);
+}
+
+.provider-note-item__header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--sp-2);
+}
+
+.provider-note-item__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.provider-note-item__cat {
+  min-height: 22px;
+  padding: 0 8px;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.provider-note-item__cat--follow_up {
+  background: rgba(180, 83, 9, 0.12);
+  color: #92400e;
+}
+
+.provider-note-item__cat--nutrition {
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+}
+
+.provider-note-item__cat--biomarkers {
+  background: rgba(37, 99, 235, 0.1);
+  color: #1d4ed8;
+}
+
+.provider-note-item__patient-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 22px;
+  padding: 0 8px;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.provider-note-item__actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.provider-note-item__icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: var(--r-sm);
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+
+.provider-note-item__icon-btn:hover {
+  background: var(--surface-2);
+  color: var(--text);
+}
+
+.provider-note-item__icon-btn.is-active {
+  color: var(--accent-strong);
+  background: var(--accent-soft);
+}
+
+.provider-note-item__confirm-del {
+  min-height: 28px;
+  padding: 0 10px;
+  background: var(--risk);
+  color: #fff;
+  font-size: var(--fs-micro);
+}
+
+.provider-note-item__title {
+  margin: 0;
+  font-size: var(--fs-body);
+  font-weight: 650;
+  color: var(--text);
+}
+
+.provider-note-item__body {
+  margin: 0;
+  font-size: var(--fs-body);
+  line-height: 1.55;
+  color: var(--text-secondary);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
