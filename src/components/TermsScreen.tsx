@@ -139,7 +139,7 @@ const TermsScreen = () => {
       content: (
         <>
           <p>Welcome to Omiver! By accessing our hybrid mobile application and services, you agree to be bound by our Terms of Service and our Privacy Policy (see below).</p>
-          <p>These Terms constitute a legally binding agreement between you and Omiver Nutrition, Inc. If you do not agree, you must discontinue registration.</p>
+          <p>These Terms constitute a legally binding agreement between you and Omiver, LLC. If you do not agree, you must discontinue registration.</p>
         </>
       )
     },

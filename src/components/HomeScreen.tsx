@@ -613,7 +613,7 @@ const HomeScreen = () => {
             .
           </p>
           <p className="home__legal-copy">
-            &copy; {new Date().getFullYear()} Omiver Nutrition, Inc. All rights reserved.
+            &copy; {new Date().getFullYear()} Omiver, LLC. All rights reserved.
           </p>
         </footer>
       </main>
